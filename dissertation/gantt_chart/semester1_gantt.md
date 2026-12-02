@@ -1,0 +1,92 @@
+# Semester 1 & Winter Break
+
+```mermaid
+---
+config:
+  theme: base
+  themeCSS: |
+    .grid .tick line { stroke: #e2e8f0; }
+    .grid .tick text { font-size: 16px; }
+    .titleText { font-size: 22px; }
+  themeVariables:
+    fontFamily: "Arial, Helvetica, sans-serif"
+    titleColor: "#0f172a"
+    sectionBkgColor: "#f1f5f9"
+    altSectionBkgColor: "#ffffff"
+    sectionBkgColor2: "#f1f5f9"
+    taskBkgColor: "#4f46e5"
+    taskBorderColor: "#4338ca"
+    taskTextColor: "#ffffff"
+    taskTextLightColor: "#ffffff"
+    taskTextOutsideColor: "#0f172a"
+    taskTextDarkColor: "#0f172a"
+    activeTaskBkgColor: "#99f6e4"
+    activeTaskBorderColor: "#0f766e"
+    doneTaskBkgColor: "#e2e8f0"
+    doneTaskBorderColor: "#64748b"
+    critBkgColor: "#be123c"
+    critBorderColor: "#9f1239"
+  gantt:
+    useWidth: 1400
+    topAxis: true
+    fontSize: 19
+    sectionFontSize: 19
+    barHeight: 24
+    barGap: 4
+    topPadding: 60
+    leftPadding: 200
+    rightPadding: 30
+    tickInterval: 2week
+---
+gantt
+    title SentinelIR plan (1 of 2) - Semester 1 and winter break
+    dateFormat DD-MM-YYYY
+    inclusiveEndDates
+    axisFormat %d %b
+    weekday monday
+    todayMarker off
+
+    section Literature (RQ1)
+        Define problem and initial scope                   :done, milestone, scope, 14-09-2026, 0d
+        Refine main question and RQ1–RQ3                   :done, questions, 01-10-2026, 02-10-2026
+        Review and synthesise P01–P07                      :done, papers, 04-10-2026, 28-10-2026
+        Initial critical review complete                   :done, milestone, obj1, 02-11-2026, 0d
+        Supervisor meeting                                 :done, milestone, meeting, 05-11-2026, 0d
+        Refine evaluation design and logistics             :done, logistics, 06-11-2026, 20-11-2026
+        Refine literature, objectives and methodology      :done, literature, 09-11-2026, 24-11-2026
+        Final literature synthesis and source checks       :active, finalreview, 01-12-2026, 03-12-2026
+
+    section CW2
+        Build and check Gantt chart                        :active, chart, 02-11-2026, 01-12-2026
+        Send updated CW2 for supervisor review             :milestone, draft, 03-12-2026, 0d
+        Apply available feedback and final revisions        :revision, 04-12-2026, 06-12-2026
+        Final checks and upload                            :checks, 04-12-2026, 06-12-2026
+        CW2 deadline 7 Dec, 18.00                          :crit, milestone, cw2, 07-12-2026, 0d
+
+    section Ethics
+        Prepare application and study materials            :done, ethicsprep, 16-11-2026, 25-11-2026
+        Application submitted                              :done, milestone, submitted, 25-11-2026, 0d
+        Review and requested revisions                     :done, ethicsreview, 26-11-2026, 27-11-2026
+        Final application submitted                        :done, milestone, finalsub, 29-11-2026, 0d
+        Ethics approval granted (P197383)                  :done, milestone, approval, 30-11-2026, 0d
+
+    section SentinelIR
+        Finalise core route and specification              :active, spec, 26-10-2026, 04-12-2026
+        Audit existing baseline                            :audit, 08-12-2026, 15-12-2026
+        Build both detection configurations                :detection, 08-12-2026, 15-12-2026
+        Create fixtures in stages for component tests      :fixtures, 14-12-2026, 16-12-2026
+        Component-test with fixtures                       :comptest, 15-12-2026, 22-12-2026
+        Draft guidance and check equivalent evidence       :guidance, 18-12-2026, 22-12-2026
+        Objective 2 - component testing complete           :milestone, obj2, 24-12-2026, 0d
+
+    section CTF and materials
+        Build core CTF scenarios and logging               :build, 28-12-2026, 04-01-2027
+        Prepare cases A/B, scoring guide, questionnaire    :prepcase, 05-01-2027, 08-01-2027
+        Integrate and tune with CTF logs                   :integrate, 06-01-2027, 13-01-2027
+        Document scenarios and ground truths (Obj. 3)      :docground, 06-01-2027, 15-01-2027
+        Integrated CTF validation                          :ctfval, 13-01-2027, 15-01-2027
+        Check permissions, hosting, logging and resets     :checkperms, 13-01-2027, 15-01-2027
+        Readiness review and Objective 3 complete          :crit, milestone, obj3, 15-01-2027, 0d
+```
+
+*Component testing begins on 15 December using completed fixtures; remaining fixtures are added as they become available. Full component testing must pass before the 24 December milestone.*
