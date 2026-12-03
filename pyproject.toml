@@ -24,10 +24,6 @@ gui = [
     "PySide6>=6.11"
 ]
 
-web = [
-    "fastapi",
-    "uvicorn"
-]
 
 [tool.setuptools.packages.find]
 include = ["app*"]

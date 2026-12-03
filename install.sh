@@ -25,7 +25,7 @@ python3 -m venv .venv
 
 mkdir -p logs reports
 
-chmod +x analyse monitor generate web
+chmod +x analyse monitor generate
 
 echo
 echo "SentinelIR is now installed!"
@@ -34,6 +34,5 @@ echo "Run using:"
 echo "  ./analyse"
 echo "  ./monitor"
 echo "  ./generate"
-echo "  ./web"
 
 exit 0
