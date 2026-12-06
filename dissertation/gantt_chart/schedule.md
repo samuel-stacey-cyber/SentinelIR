@@ -58,13 +58,13 @@ gantt
         Supervisor meeting                                 :done, milestone, meeting, 05-11-2026, 0d
         Refine evaluation design and logistics             :done, logistics, 06-11-2026, 20-11-2026
         Refine literature, objectives and methodology      :done, literature, 09-11-2026, 24-11-2026
-        Final literature synthesis and source checks       :active, finalreview, 01-12-2026, 03-12-2026
+        Final literature synthesis and source checks       :done, finalreview, 01-12-2026, 03-12-2026
 
     section CW2
-        Build and check Gantt chart                        :active, chart, 02-11-2026, 01-12-2026
-        Send updated CW2 for supervisor review             :milestone, draft, 03-12-2026, 0d
-        Apply available feedback and final revisions        :revision, 04-12-2026, 06-12-2026
-        Final checks and upload                            :checks, 04-12-2026, 06-12-2026
+        Build and check Gantt chart                        :done, chart, 02-11-2026, 01-12-2026
+        Send updated CW2 for supervisor review             :done, milestone, draft, 03-12-2026, 0d
+        Final revisions (no supervisor feedback received) :done, revision, 04-12-2026, 06-12-2026
+        Final checks and upload                            :active, checks, 04-12-2026, 06-12-2026
         CW2 deadline 7 Dec, 18.00                          :crit, milestone, cw2, 07-12-2026, 0d
 
     section Ethics
@@ -75,7 +75,7 @@ gantt
         Ethics approval granted (P197383)                  :done, milestone, approval, 30-11-2026, 0d
 
     section SentinelIR
-        Finalise core route and specification              :active, spec, 26-10-2026, 04-12-2026
+        Finalise core route and specification              :done, spec, 26-10-2026, 04-12-2026
         Audit existing baseline                            :audit, 08-12-2026, 15-12-2026
         Build both detection configurations                :detection, 08-12-2026, 15-12-2026
         Create fixtures in stages for component tests      :fixtures, 14-12-2026, 16-12-2026
