@@ -1,35 +1,33 @@
 import json
-import os
 
 
-def test_export_txt_creates_file(brute_force_reporter):
-    output_file = "tests/test_reports/test_txt_report_created.txt"
-
-    data = brute_force_reporter.get_failed_logins()
-
-    brute_force_reporter.export_txt(
-        output_file,
-        "Failed Logins",
-        data
-    )
-
-    assert os.path.exists(output_file)
-
-
-def test_export_txt_contains_headers(brute_force_reporter):
-
-    output_file = "tests/test_reports/test_txt_report_created.txt"
+def test_export_txt_creates_file(brute_force_reporter, tmp_path):
+    output_file = tmp_path / "test_txt_report_created.txt"
 
     data = brute_force_reporter.get_failed_logins()
 
     brute_force_reporter.export_txt(
-        output_file,
+        str(output_file),
         "Failed Logins",
         data
     )
 
-    with open(output_file, "r") as file:
-        content = file.read()
+    assert output_file.is_file()
+
+
+def test_export_txt_contains_headers(brute_force_reporter, tmp_path):
+
+    output_file = tmp_path / "test_txt_report_created.txt"
+
+    data = brute_force_reporter.get_failed_logins()
+
+    brute_force_reporter.export_txt(
+        str(output_file),
+        "Failed Logins",
+        data
+    )
+
+    content = output_file.read_text(encoding="utf-8")
 
     assert "Service" in content
     assert "Status" in content
@@ -42,22 +40,21 @@ def test_export_txt_contains_headers(brute_force_reporter):
     assert "Severity" in content
 
 
-def test_export_txt_contains_first_result(brute_force_reporter):
+def test_export_txt_contains_first_result(brute_force_reporter, tmp_path):
 
-    output_file = "tests/test_reports/test_txt_first_result.txt"
+    output_file = tmp_path / "test_txt_first_result.txt"
 
     data = brute_force_reporter.get_failed_logins()
 
     brute_force_reporter.export_txt(
-        output_file,
+        str(output_file),
         "Failed Logins",
         data
     )
 
     first_entry = data[0]
 
-    with open(output_file, "r") as file:
-        content = file.read()
+    content = output_file.read_text(encoding="utf-8")
 
     assert first_entry.service in content
     assert f"[{first_entry.status}]" in content
@@ -66,9 +63,9 @@ def test_export_txt_contains_first_result(brute_force_reporter):
     assert first_entry.severity in content
 
 
-def test_export_txt_contains_filters(brute_force_reporter):
+def test_export_txt_contains_filters(brute_force_reporter, tmp_path):
 
-    output_file = "tests/test_reports/test_filtered_report.txt"
+    output_file = tmp_path / "test_filtered_report.txt"
 
     filters = {
         "service": "FTP",
@@ -80,14 +77,13 @@ def test_export_txt_contains_filters(brute_force_reporter):
     )
 
     brute_force_reporter.export_txt(
-        output_file,
+        str(output_file),
         "Failed Logins",
         data,
         filters=filters
     )
 
-    with open(output_file, "r") as file:
-        content = file.read()
+    content = output_file.read_text(encoding="utf-8")
 
     assert "Filters Applied:" in content
     assert "- service: FTP" in content
@@ -97,32 +93,32 @@ def test_export_txt_contains_filters(brute_force_reporter):
     assert "root" in content
 
 
-def test_export_json_creates_file(brute_force_reporter):
-    output_file = "tests/test_reports/test_json_report_created.json"
+def test_export_json_creates_file(brute_force_reporter, tmp_path):
+    output_file = tmp_path / "test_json_report_created.json"
 
     data = brute_force_reporter.get_failed_logins()
 
     brute_force_reporter.export_json(
-        output_file,
+        str(output_file),
         "Failed Logins",
         data
     )
 
-    assert os.path.exists(output_file)
+    assert output_file.is_file()
 
 
-def test_export_json_contains_expected_keys(brute_force_reporter):
-    output_file = "tests/test_reports/test_report.json"
+def test_export_json_contains_expected_keys(brute_force_reporter, tmp_path):
+    output_file = tmp_path / "test_report.json"
 
     data = brute_force_reporter.get_failed_logins()
 
     brute_force_reporter.export_json(
-        output_file,
+        str(output_file),
         "Failed Logins",
         data
     )
 
-    with open(output_file, "r") as file:
+    with output_file.open(encoding="utf-8") as file:
         exported_data = json.load(file)
 
     expected_keys = {
@@ -133,19 +129,19 @@ def test_export_json_contains_expected_keys(brute_force_reporter):
     assert expected_keys.issubset(exported_data.keys())
 
 
-def test_export_json_first_result_contains_expected_fields(brute_force_reporter):
+def test_export_json_first_result_contains_expected_fields(brute_force_reporter, tmp_path):
 
-    output_file = "tests/test_reports/test_report.json"
+    output_file = tmp_path / "test_report.json"
 
     data = brute_force_reporter.get_failed_logins()
 
     brute_force_reporter.export_json(
-        output_file,
+        str(output_file),
         "Failed Logins",
         data
     )
 
-    with open(output_file, "r") as file:
+    with output_file.open(encoding="utf-8") as file:
         exported_data = json.load(file)
 
     results = exported_data["results"]
@@ -161,9 +157,9 @@ def test_export_json_first_result_contains_expected_fields(brute_force_reporter)
     assert first_result["severity"] == data[0].severity
 
 
-def test_export_json_contains_filters(brute_force_reporter):
+def test_export_json_contains_filters(brute_force_reporter, tmp_path):
 
-    output_file = "tests/test_reports/test_filtered_report.json"
+    output_file = tmp_path / "test_filtered_report.json"
 
     filters = {
         "service": "FTP",
@@ -175,13 +171,13 @@ def test_export_json_contains_filters(brute_force_reporter):
     )
 
     brute_force_reporter.export_json(
-        output_file,
+        str(output_file),
         "Failed Logins",
         data,
         filters=filters
     )
 
-    with open(output_file, "r") as file:
+    with output_file.open(encoding="utf-8") as file:
         exported_data = json.load(file)
 
     assert exported_data["metadata"]["filters"]["service"] == "FTP"

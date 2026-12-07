@@ -20,13 +20,13 @@ dev = [
     "pre-commit"
 ]
 
-gui = [
-    "PySide6>=6.11"
+ctf = [
+    "Flask>=3.0,<4"
 ]
 
 
 [tool.setuptools.packages.find]
-include = ["app*"]
+include = ["app*", "ctf*"]
 exclude = [
     "tests*",
     "log_files*",
@@ -35,3 +35,6 @@ exclude = [
     "dissertation*",
     "docs*",
 ]
+
+[tool.setuptools.package-data]
+ctf = ["templates/*.html"]
