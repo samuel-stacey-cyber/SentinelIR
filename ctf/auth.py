@@ -1,25 +1,26 @@
-"""Handles website login and the protected account page."""
+"""Handles website login, logout and the protected account page."""
 
 import secrets
 
 from flask import (
     Blueprint,
     abort,
+    make_response,
     redirect,
     render_template,
     request,
     session,
-    url_for
+    url_for,
 )
 from werkzeug.security import check_password_hash, generate_password_hash
 from werkzeug.wrappers import Response
 
-from ctf.db import get_user_by_username
+from ctf.db import get_session_epoch, get_user_by_username
 
 
 bp = Blueprint("auth", __name__)
 
-
+# Checked for unknown usernames so both failures do similar work.
 DUMMY_HASH = generate_password_hash("not_a_real_account")
 
 
@@ -36,6 +37,35 @@ def csrf_token() -> str:
     return session["csrf_token"]
 
 
+def require_csrf_token() -> None:
+    """
+    Stops a form submission whose token does not match the session.
+
+    Returns:
+        None: Aborts with status 400 on a missing or wrong token.
+    """
+    expected = session.get("csrf_token", "")
+    submitted = request.form.get("csrf_token", "")
+
+    if not expected or not secrets.compare_digest(
+        expected.encode(), submitted.encode()
+    ):
+        abort(400)
+
+
+def is_signed_in() -> bool:
+    """
+    Checks for a login made since the last database reset.
+
+    Returns:
+        bool: True if the session is still valid.
+    """
+    return (
+        "user_id" in session
+        and session.get("epoch") == get_session_epoch()
+    )
+
+
 @bp.route("/login", methods=["GET", "POST"])
 def login() -> str | Response:
     """
@@ -47,13 +77,7 @@ def login() -> str | Response:
     error = None
 
     if request.method == "POST":
-        expected = session.get("csrf_token", "")
-        submitted = request.form.get("csrf_token", "")
-
-        if not expected or not secrets.compare_digest(
-            expected.encode(), submitted.encode()
-        ):
-            abort(400)
+        require_csrf_token()
 
         user = get_user_by_username(request.form.get("username", ""))
         stored_hash = user["password_hash"] if user else DUMMY_HASH
@@ -65,6 +89,7 @@ def login() -> str | Response:
             session.clear()
             session["user_id"] = user["id"]
             session["username"] = user["username"]
+            session["epoch"] = get_session_epoch()
             return redirect(url_for("auth.account"))
 
         session.pop("user_id", None)
@@ -72,21 +97,38 @@ def login() -> str | Response:
         error = "Incorrect username or password."
 
     return render_template(
-        "login.html",
-        error=error,
-        csrf_token=csrf_token()
+        "login.html", error=error, csrf_token=csrf_token()
     )
 
-
 @bp.get("/account")
-def account() -> str | Response:
+def account() -> Response:
     """
     Shows the protected page to signed-in users only.
 
     Returns:
-        str | Response: The account page, or a redirect to the login page.
+        Response: The account page, or a redirect to the login page.
     """
-    if "user_id" not in session:
+    if not is_signed_in():
         return redirect(url_for("auth.login"))
 
-    return render_template("account.html", username=session["username"])
+    response = make_response(render_template(
+        "account.html",
+        username=session["username"],
+        csrf_token=csrf_token(),
+    ))
+    # Stops the Back button showing a stored copy after logout.
+    response.headers["Cache-Control"] = "no-store"
+    return response
+
+
+@bp.post("/logout")
+def logout() -> Response:
+    """
+    Ends this browser's session.
+
+    Returns:
+        Response: Redirect to the home page.
+    """
+    require_csrf_token()
+    session.clear()
+    return redirect(url_for("home"))

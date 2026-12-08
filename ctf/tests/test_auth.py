@@ -3,7 +3,7 @@ from flask import Flask
 from flask.testing import FlaskClient
 from werkzeug.test import TestResponse
 
-from ctf.db import get_db, init_db
+from ctf.db import get_db, init_db, reset_db
 
 
 def log_in(
@@ -77,3 +77,49 @@ def test_clients_do_not_share_a_session(app: Flask) -> None:
     log_in(first, "test_account", "fixture_password")
     assert first.get("/account").status_code == 200
     assert second.get("/account").status_code == 302
+
+
+def session_token(client: FlaskClient) -> str:
+    with client.session_transaction() as session:
+        return session["csrf_token"]
+
+
+def test_logout_removes_access_for_that_client_only(app: Flask) -> None:
+    first, second = app.test_client(), app.test_client()
+    log_in(first, "test_account", "fixture_password")
+    log_in(second, "alex_demo", "demo_password_1")
+    first.get("/account")
+
+    response = first.post(
+        "/logout", data={"csrf_token": session_token(first)}
+    )
+
+    assert response.status_code == 302
+    assert first.get("/account").status_code == 302
+    assert b"Signed in as alex_demo." in second.get("/account").data
+
+
+@pytest.mark.parametrize("method, status", [("get", 405), ("post", 400)])
+def test_logout_needs_post_and_token(
+    client: FlaskClient, method: str, status: int
+) -> None:
+    log_in(client, "test_account", "fixture_password")
+    assert getattr(client, method)("/logout").status_code == status
+    assert client.get("/account").status_code == 200
+
+
+def test_reset_restores_accounts_and_ends_sessions(
+    app: Flask, client: FlaskClient
+) -> None:
+    log_in(client, "test_account", "fixture_password")
+
+    with app.app_context():
+        with get_db() as connection:
+            connection.execute("DELETE FROM accounts")
+        reset_db()
+        count = get_db().execute("SELECT COUNT(*) FROM accounts").fetchone()
+
+    assert count[0] == 3
+    assert client.get("/account").status_code == 302
+    log_in(client, "test_account", "fixture_password")
+    assert client.get("/account").status_code == 200
