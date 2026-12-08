@@ -1,6 +1,7 @@
 """Writes the website's access and authentication event logs."""
 
 import json
+import secrets
 from datetime import datetime, timezone
 from pathlib import Path
 from threading import Lock
@@ -64,8 +65,24 @@ def common_fields() -> dict[str, str]:
     }
 
 
+def is_observer_request() -> None:
+    """Checks for the observer's read of the protected page."""
+    key = current_app.config["OBSERVER_KEY"]
+    sent = request.headers.get("X-CTF-Observer", "")
+    return (
+        bool(key)
+        and request.method == "GET"
+        and request.path == "/account"
+        and secrets.compare_digest(key.encode(), sent.encode())
+    )
+
+
 def start_request() -> None:
     """Gives the request its ID and timestamp."""
+    g.observer = is_observer_request()
+    if g.observer:
+        return
+
     g.request_id = current_app.extensions["event_log"].next_request_id()
     g.request_time = datetime.now(timezone.utc).isoformat()
 
@@ -80,8 +97,11 @@ def record_access(
         response (Response): Response about to be sent.
 
     Returns:
-        Response: The same response, unchanged.
+        Response: The response, with run and request ID headers added.
     """
+    if g.observer:
+        return response
+
     event_log = current_app.extensions["event_log"]
     # The matched route, so unknown paths never copy visitor input.
     path = request.url_rule.rule if request.url_rule else "/unmatched"
@@ -90,8 +110,10 @@ def record_access(
         "source": event_log.source_for(request.remote_addr or "unknown"),
         "method": request.method,
         "path": path,
-        "status": response.status_code,
+        "status": response.status_code
     })
+    response.headers["X-Run-ID"] = event_log.run_id
+    response.headers["X-Request-ID"] = g.request_id
     return response
 
 

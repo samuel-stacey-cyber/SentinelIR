@@ -33,6 +33,7 @@ def create_app(
         RUNS_DIR=os.environ.get(
             "CTF_RUNS_DIR", str(Path(app.instance_path) / "runs")
         ),
+        OBSERVER_KEY=os.environ.get("CTF_OBSERVER_KEY"),
         SESSION_COOKIE_SAMESITE="Lax"
     )
 

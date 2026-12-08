@@ -402,7 +402,13 @@ source .venv/bin/activate
 
 # Local CTF Website
 
-The CTF in `ctf/` is separate from the SentinelIR CLI. It provides a home page, login and logout with fictional accounts, and a protected account page. Each server start creates a new run in `instance/runs/<run-id>/inputs/`, containing `access.jsonl` and `auth.jsonl`. Independent observations are not yet recorded.
+The CTF in `ctf/` is separate from the SentinelIR CLI. It provides a home page, login and logout with fictional accounts, and a protected account page. Each server start creates a new run in `instance/runs/<run-id>/inputs/`, containing `access.jsonl` and `auth.jsonl`. To record a development episode, set the same `CTF_OBSERVER_KEY` in two terminals. Start `./run_ctf` in one and run this in the other:
+
+```bash
+./.venv/bin/python -m ctf.runner benign_mistake
+```
+
+Labels are written to the run's `evaluation/` folder. Never pass that folder to a detector.
 
 To restore the starting accounts and end existing sessions:
 
