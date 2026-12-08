@@ -402,7 +402,7 @@ source .venv/bin/activate
 
 # Local CTF Website
 
-The CTF in `ctf/` is separate from the SentinelIR CLI. It currently provides a home page only. Login, logout, reset and web log capture are not yet implemented.
+The CTF in `ctf/` is separate from the SentinelIR CLI. It provides a home page, login with fictional accounts and a protected account page. Logout, reset and web log capture are not yet implemented.
 
 After running the installer, install the CTF dependencies once from the repository root:
 

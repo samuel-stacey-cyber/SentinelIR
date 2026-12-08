@@ -17,6 +17,7 @@ venv/
 
 logs/
 reports/
+instance/
 
 # Build / packaging
 

@@ -9,6 +9,7 @@ if [[ ! -x "$PYTHON" ]]; then
     exit 1
 fi
 
+"$PYTHON" -m flask --app ctf.web init-db
 URL="http://127.0.0.1:5000"
 
 # Give Flask time to start before opening the browser.

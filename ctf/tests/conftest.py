@@ -1,0 +1,30 @@
+from pathlib import Path
+
+import pytest
+from flask import Flask
+from flask.testing import FlaskClient
+
+from ctf.db import init_db
+from ctf.web import create_app
+
+
+@pytest.fixture
+def app(
+    tmp_path: Path
+) -> Flask:
+    application = create_app({
+        "TESTING": True,
+        "DATABASE": str(tmp_path / "ctf.sqlite3")
+    })
+
+    with application.app_context():
+        init_db()
+
+    return application
+
+
+@pytest.fixture
+def client(
+    app: Flask
+) -> FlaskClient:
+    return app.test_client()
