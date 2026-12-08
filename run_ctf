@@ -1,0 +1,25 @@
+#!/usr/bin/env bash
+set -e
+
+cd "$(dirname "${BASH_SOURCE[0]}")"
+PYTHON="$PWD/.venv/bin/python"
+
+if [[ ! -x "$PYTHON" ]]; then
+    echo "SentinelIR is not installed. Run ./install.sh first."
+    exit 1
+fi
+
+URL="http://127.0.0.1:5000"
+
+# Give Flask time to start before opening the browser.
+(
+    for attempt in {1..30}; do
+        if curl -fsS "$URL" > /dev/null 2>&1; then
+            xdg-open "$URL"
+            break
+        fi
+        sleep 0.2
+    done
+) &
+
+exec "$PYTHON" -m flask --app ctf.web run --host 127.0.0.1 --port 5000

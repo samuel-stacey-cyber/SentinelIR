@@ -1,8 +1,8 @@
 # SentinelIR
 
-SentinelIR is a Python-based incident response and SOC investigation toolkit for analysing authentication-focused log data, identifying suspicious behaviour, monitoring live log activity, and producing structured investigation results.
+SentinelIR is a Python command-line log analyser for authentication-focused log data. It identifies suspicious behaviour, monitors live log activity and produces structured investigation results.
 
-The project is being developed as a final-year cybersecurity dissertation and is currently centred on a stable CLI backend, reusable service interfaces, and preparation for a FastAPI/Web UI layer.
+The project is being developed as a final-year cybersecurity dissertation. A separate, isolated web CTF is being built to supply controlled login activity for evaluation. It is not a web interface for SentinelIR.
 
 # Overview
 
@@ -16,7 +16,7 @@ SentinelIR focuses on helping a security analyst investigate authentication-base
 - Live log changes during monitoring
 - Generated attack scenarios for testing detections
 
-The long-term direction is to expand SentinelIR into a broader investigation platform that can support log analysis, file triage, hash/signature scanning, IOC enrichment, and a future web UI / SOC-style dashboard.
+The current dissertation work compares detection using HTTP access logs alone with detection using access logs plus application authentication logs, and studies whether evidence-linked guidance helps students plan a response.
 
 # Project Goals
 
@@ -29,7 +29,7 @@ SentinelIR aims to provide a lightweight, explainable security-analysis workflow
 - Persist security alerts
 - Generate repeatable test scenarios
 - Export investigation results
-- Expose the same backend through CLI, API, and future Web UI interfaces
+- Keep backend logic reusable behind the command-line interface
 
 # Supported Log Sources
 
@@ -235,7 +235,7 @@ The structured detection result groups:
 - User-targeting findings
 - Anonymous FTP findings
 
-These models are intended for reuse by the CLI, service layer, and future API.
+These models are intended for reuse by the CLI and service layer.
 
 # Service Layer
 
@@ -280,13 +280,6 @@ flowchart TD
     B --> N[File Service]
     K --> O[Export Service]
 
-    L --> P[Future FastAPI Layer]
-    M --> P
-    N --> P
-    O --> P
-
-    P --> Q[Future Web UI]
-
     K --> R[CLI]
     K --> S[TXT / JSON Reports]
 
@@ -296,7 +289,7 @@ flowchart TD
     J --> U[Persistent Alerts]
     classDef boldBox stroke-width:3px,font-weight:bold;
 
-    class A,B,C,D,E,F,G,H,I,J,K,L,M,N,O,P,Q,R,S,T,U boldBox;
+    class A,B,C,D,E,F,G,H,I,J,K,L,M,N,O,R,S,T,U boldBox;
 
     linkStyle default stroke-width:3px;
 ```
@@ -327,14 +320,13 @@ Export validation checks report filenames and prevents output from being written
 
 # CLI
 
-The project exposes four root launch commands:
+The project exposes three root launch commands:
 
-Command | Purpose |
+| Command | Purpose |
 |---|---|
 | `./analyse` | Static log analysis and investigation |
 | `./monitor` | Live file monitoring and alerting |
 | `./generate` | Controlled scenario generation |
-| `./web` | Web entry-point scaffold / future API launcher |
 
 ## Static Analysis
 
@@ -394,7 +386,7 @@ Current reporting capabilities include:
 SentinelIR provides a one-command project installer.
 
 ```bash
-chmod +x install.sh analyse monitor generate web
+chmod +x install.sh analyse monitor generate run_ctf
 ./install.sh
 ```
 
@@ -408,9 +400,27 @@ Manual activation is also possible:
 source .venv/bin/activate
 ```
 
+# Local CTF Website
+
+The CTF in `ctf/` is separate from the SentinelIR CLI. It currently provides a home page only. Login, logout, reset and web log capture are not yet implemented.
+
+After running the installer, install the CTF dependencies once from the repository root:
+
+```bash
+./.venv/bin/python -m pip install -e ".[ctf]"
+```
+
+Then start the website:
+
+```bash
+./run_ctf
+```
+
+This serves http://127.0.0.1:5000/ and tries to open it in your browser (this needs `curl` and `xdg-open`). Press Ctrl+C to stop. Keep it local; do not expose it to a network.
+
 # Configuration
 
-Runtime configuration is stored in:
+Runtime configuration
 
 ```text
 sentinel_config.json
@@ -440,8 +450,8 @@ SentinelIR uses:
 Run the local quality checks with:
 
 ```bash
-python -m compileall app tests
-flake8 app tests
+python -m compileall app ctf tests
+flake8 app ctf tests
 pytest
 ```
 
@@ -468,6 +478,10 @@ SentinelIR/
 │   ├── runtime/
 │   ├── services/
 │   └── utils/
+├── ctf/
+│   ├── tasks/
+│   ├── templates/
+│   └── tests/
 ├── dissertation/
 ├── docs/
 ├── log_files/
@@ -482,8 +496,8 @@ SentinelIR/
 ├── pyproject.toml
 ├── pytest.ini
 ├── requirements.txt
+├── run_ctf
 ├── sentinel_config.json
-├── web
 └── README.md
 ```
 
@@ -532,40 +546,23 @@ The methodology will document:
 
 ## Evaluation Design
 
-Evaluation is planned around both synthetic and controlled experimental data.
+The evaluation is planned and has not yet been carried out.
 
 ## Synthetic Datasets
 
-The built-in scenario generator provides repeatable attack and normal-activity datasets.
+The built-in scenario generator and offline fixtures support development and regression testing. They do not replace activity captured from the website.
 
 ## Controlled CTF Dataset
 
-A controlled CTF environment is planned as a source of primary experimental data.
-
 The intended process is:
 
-1. Build a deliberately vulnerable test environment
-2. Perform known attacks in a controlled setting
-3. Capture the generated service logs
-4. Analyse those logs using SentinelIR
-5. Compare SentinelIR detections against the known ground truth
+1. Run controlled login activity against the isolated web CTF
+2. Capture HTTP access logs and application authentication logs
+3. Record observed outcomes independently of the detector
+4. Replay the same saved activity with access logs alone, then with both logs
+5. Compare precision, recall, false alerts and misses
 
-Likely early targets align with the services SentinelIR already supports:
-
-- SSH
-- HTTP
-- FTP
-
-This can support evaluation of:
-
-- True positives
-- False positives
-- False negatives
-- Detection rate
-- Detection latency
-- Parser success
-- Malformed-input handling
-- Performance
+A second part of the study compares students' response plans with and without evidence-linked guidance.
 
 # Roadmap
 
@@ -588,34 +585,19 @@ This can support evaluation of:
 - GitHub Actions CI
 - Branch protection and pull-request workflow
 
+## In Progress
+
+- Local CTF website (home page started)
+
 ## Next
 
-- FastAPI application foundation
-- Health/version endpoints
-- API schemas
-- Analysis endpoints
-- Filtering and detection endpoints
-- Export endpoints
-- API error handling and security boundaries
-
-## After API
-
-- Web dashboard
-- File upload/selection workflow
-- Summary views
-- Event tables
-- Filtering controls
-- Detection views
-- Exports
-- Live-monitoring integration
-
-## Future / Optional
-
-- Additional log sources
-- Broader detection coverage
-- Expanded CTF evaluation
-- Desktop GUI development if it remains useful
-- Additional CLI convenience features
+- Fictional accounts, login and protected page
+- Logout and reset
+- HTTP access and authentication log capture
+- Paired replay of website logs
+- Six authentication scenarios
+- Response cases and guidance
+- Pilot, then formal evaluation
 
 # Limitations
 
@@ -623,10 +605,10 @@ Current limitations include:
 
 - Only SSH, FTP, and HTTP are supported as implemented parser sources
 - Detections are rule-based rather than machine-learning-based
-- The FastAPI layer is not yet the primary interface
-- The Web UI is not yet implemented
+- The CTF website is at an early stage and has no login or log capture yet
+- SentinelIR has no web interface; one is outside the current study
 - The desktop GUI is not the primary supported interface
-- Current evaluation is still being developed
+- Formal evaluation has not yet been carried out
 
 # Design Principles
 
