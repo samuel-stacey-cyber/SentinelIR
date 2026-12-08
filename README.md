@@ -402,7 +402,7 @@ source .venv/bin/activate
 
 # Local CTF Website
 
-The CTF in `ctf/` is separate from the SentinelIR CLI. It provides a home page, login and logout with fictional accounts, and a protected account page. Web log capture is not yet implemented.
+The CTF in `ctf/` is separate from the SentinelIR CLI. It provides a home page, login and logout with fictional accounts, and a protected account page. Each server start creates a new run in `instance/runs/<run-id>/inputs/`, containing `access.jsonl` and `auth.jsonl`. Independent observations are not yet recorded.
 
 To restore the starting accounts and end existing sessions:
 

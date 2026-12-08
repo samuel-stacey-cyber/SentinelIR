@@ -7,7 +7,7 @@ from typing import Any
 
 from flask import Flask, render_template
 
-from ctf import db, auth
+from ctf import db, auth, event_logging
 
 
 def create_app(
@@ -30,12 +30,16 @@ def create_app(
         DATABASE=os.environ.get(
             "CTF_DATABASE", str(Path(app.instance_path) / "ctf.sqlite3")
         ),
+        RUNS_DIR=os.environ.get(
+            "CTF_RUNS_DIR", str(Path(app.instance_path) / "runs")
+        ),
         SESSION_COOKIE_SAMESITE="Lax"
     )
 
     if test_config is not None:
         app.config.update(test_config)
 
+    event_logging.init_app(app)
     db.init_app(app)
     app.register_blueprint(auth.bp)
 

@@ -14,7 +14,8 @@ def app(
 ) -> Flask:
     application = create_app({
         "TESTING": True,
-        "DATABASE": str(tmp_path / "ctf.sqlite3")
+        "DATABASE": str(tmp_path / "ctf.sqlite3"),
+        "RUNS_DIR": str(tmp_path / "runs")
     })
 
     with application.app_context():

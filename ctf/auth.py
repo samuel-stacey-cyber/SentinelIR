@@ -16,6 +16,7 @@ from werkzeug.security import check_password_hash, generate_password_hash
 from werkzeug.wrappers import Response
 
 from ctf.db import get_session_epoch, get_user_by_username
+from ctf.event_logging import record_login
 
 
 bp = Blueprint("auth", __name__)
@@ -85,7 +86,13 @@ def login() -> str | Response:
             stored_hash, request.form.get("password", "")
         )
 
-        if user is not None and password_matches:
+        accepted = user is not None and password_matches
+        record_login(
+            user["username"] if user else "unknown_account",
+            "accepted" if accepted else "rejected"
+        )
+
+        if accepted:
             session.clear()
             session["user_id"] = user["id"]
             session["username"] = user["username"]
