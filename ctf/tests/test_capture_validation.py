@@ -115,7 +115,7 @@ def test_faults_abort_without_success_labels(
                 del response_headers["X-Request-ID"]
 
             if fault == "duplicate" and last_id:
-                response_headers.replace_headers("X-Request-ID", last_id)
+                response_headers.replace_header("X-Request-ID", last_id)
 
             last_id = response_headers.get("X-Request-ID")
             if fault == "token" and data is None:
@@ -123,7 +123,7 @@ def test_faults_abort_without_success_labels(
 
         elif observations == 2:
             if fault == "observer":
-                del response_headers["X-CTF-Observations"]
+                del response_headers["X-CTF-Observation"]
 
             if fault == "server_error":
                 status, page = 500, "server error"
