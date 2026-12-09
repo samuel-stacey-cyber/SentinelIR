@@ -16,14 +16,17 @@ def read_records(
         fields: set[str]
 ) -> list[dict]:
     """
-    Reads a JSONL stream and checks its field names.
+    Loads JSONL detector records and enforce the exact allowed field set.
 
     Args:
-        path (Path): Saved input file.
-        fields (set[str]): Exact keys allowed for this stream.
+        path (Path): File or route being inspected.
+        fields (set[str]): Exact keys permitted in each input record.
 
     Returns:
-        list[dict]: Parsed records in file order.
+        list[dict]: Validated records in their original file order.
+
+    Raises:
+        ValueError: If a record is not an object with exactly the permitted keys.
     """
 
     records = []
@@ -43,25 +46,29 @@ def replay(
         auth_path: Path | None = None
 ) -> dict:
     """
-    Finds repeated login submissions and qualify them with available evidence.
+    Finds repeated login submissions and qualify them using available auth evidence.
 
     Args:
-        access_path (Path): Sanintised access stream.
-        auth_path (Path | None): Optional application-authentication stream.
-            Defaults to None.
+        access_path (Path): Saved sanitised access stream.
+        auth_path (Path | None): Additional authentication stream for combined replay. Defaults to None.
 
     Returns:
-        dict: Replay mode and findings for the saved activity.
+        dict: Replay mode, matching counts and evidence-supported findings.
     """
 
     outcomes = defaultdict(list)
     if auth_path is not None:
         for row in read_records(auth_path, AUTH):
             key = (row["run_id"], row["request_id"])
-            outcomes[key].append((row["event"], row["outcome"]))
+            outcomes[key].append((
+                row["event"],
+                row["account"],
+                row["outcome"]
+            ))
 
     groups = defaultdict(list)
     seen = set()
+    login_keys = set()
     for row in read_records(access_path, ACCESS):
         key = (row["run_id"], row["request_id"])
 
@@ -70,6 +77,7 @@ def replay(
 
         seen.add(key)
         if row["method"] == "POST" and row["path"] == "/login":
+            login_keys.add(key)
             time = datetime.fromisoformat(row["timestamp"])
 
             if time.utcoffset() is None:
@@ -81,7 +89,7 @@ def replay(
     confirmed = {}
 
     if auth_path is not None:
-        for key in seen:
+        for key in sorted(login_keys):
             matches = outcomes.get(key, [])
 
             if not matches:
@@ -90,14 +98,16 @@ def replay(
                 category = "conflicting"
             elif len(matches) > 1:
                 category = "duplicate"
-            elif matches[0][0] != "login" or matches[0][1] not in ("accepted", "rejected"):
+            elif matches[0][0] != "login" or matches[0][2] not in ("accepted", "rejected"):
                 category = "conflicting"
             else:
                 category = "matched"
-                confirmed[key] = matches[0][1]
+                confirmed[key] = matches[0][2]
             counts[category] += 1
 
-        counts["orphan_rows"] = sum(len(rows) for key, rows in outcomes.items() if key not in seen)
+        counts["orphan_rows"] = sum(
+            len(rows) for key, rows in outcomes.items() if key not in login_keys
+        )
 
     findings = []
     for (run_id, source), requests in sorted(groups.items()):

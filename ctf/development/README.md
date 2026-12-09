@@ -26,3 +26,17 @@ Labels contain scenario, variant, actor, membership and observations in evaluati
 Run the website and runner on 127.0.0.1 with the same CTF_OBSERVER_KEY and CTF_RUNS_DIR. The runner accepts --base-url for a different loopback port; hostnames and external destinations are rejected. Use only one operator/capture at a time for this implementation.
 
 A reset between episodes preserves the current run ID but invalidates old sessions. A reset during an episode aborts that capture. Restart the server with a fresh disposable runs directory when you need an isolated run; do not delete previous research records to manufacture a clean result.
+
+## First controlled repeated-login cycle (M3)
+
+repeated_failures sends five wrong credentials to one fictional account, waiting 0.25 seconds after each preceding attempt before starting the next form request. below_threshold sends four. Actual event timestamps include processing overhead; the configured pause is not the measured POST-to-POST interval. Preserve actual timestamps.
+
+The deliberate development weakness is absence of rate limiting/account lockout. Do not remove CSRF, password hashing or session controls. The runner submits valid form tokens so rejected credentials reach normal authentication processing.
+
+The provisional rule is five distinct POST /login requests from one source/run within ten seconds, inclusive. Access-only reports repeated submissions; combined mode may confirm five rejections. Neither output proves malicious intent. The intended activity is recorded separately in labels.
+
+Use a fresh server/run for each control: ordinary development clients share a loopback source alias, so nearby episodes can form a cross-episode burst. The frozen formal episode/matching design remains future work.
+
+Only POST /login requests are eligible for an authentication match. Ordinary GET requests are not missing authentication evidence. Authentication rows for ineligible or unknown request keys are counted as orphan rows. Distinct account/outcome assertions for one eligible request are conflicting; duplicates remain unavailable, not confirmed evidence.
+
+Boundary tests use explicitly synthetic timestamp-controlled inputs. Live HTTP tests use real captured timestamps and fail if the machine takes too long for the intended ten-second burst. Do not alter captures or retune the rule just to force a passing result. These are engineering checks, not precision/recall estimates or formal RQ2 results.

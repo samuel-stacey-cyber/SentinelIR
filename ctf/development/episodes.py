@@ -14,4 +14,16 @@ EPISODES = {
             ("test_account", "fixture_password"),
         ],
     },
+    "repeated_failures": {
+        "variant": "dev-01",
+        "actor": "simulated_attacker",
+        "gap_seconds": 0.25,
+        "attempts": [("test_account", "wrong-development-password")] * 5
+    },
+    "below_threshold": {
+        "variant": "dev-01",
+        "actor": "simulated_attacker",
+        "gap_seconds": 0.25,
+        "attempts": [("test_account", "wrong-development-password")] * 4
+    }
 }
