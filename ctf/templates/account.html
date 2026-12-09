@@ -4,7 +4,7 @@
 
 {% block content %}
     <h1>Your account</h1>
-    <p>Signed in as {{ username }}.</p>
+    <p id="signed-in-account" data-account="{{ username }}">Signed in as {{ username }}.</p>
 
     <form method="post" action="{{ url_for('auth.logout') }}">
         <input type="hidden" name="csrf_token" value="{{ csrf_token }}">

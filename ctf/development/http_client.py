@@ -1,7 +1,11 @@
 """HTTP transport used by the local development runner."""
-from urllib.error import HTTPError
+from collections.abc import Mapping
+from urllib.error import HTTPError, URLError
 from urllib.parse import urlencode
 from urllib.request import HTTPRedirectHandler, OpenerDirector, Request
+
+from ctf.development.validation import CaptureError
+
 
 class NoRedirect(HTTPRedirectHandler):
     """Returns redirects to the caller so every request ID is seen."""
@@ -11,13 +15,13 @@ class NoRedirect(HTTPRedirectHandler):
             *args: object
     ) -> None:
         """
-        Stops urllib following a redirect.
+        Prevent urllib from automatically following a redirect.
 
         Args:
-            *args (object): Redirect details, which are ignored.
+            *args (object): Redirect arguments, intentionally ignored.
 
         Returns:
-            None: Leaves the redirect response for the caller.
+            None: Leaves the redirect response available to the caller.
         """
         return None
 
@@ -27,28 +31,33 @@ def send(
         url: str,
         data: dict[str, str] | None = None,
         headers: dict[str, str] | None = None
-) -> tuple[int, dict, str]:
+) -> tuple[int, Mapping[str, str], str]:
     """
-    Sends one request without following redirects.
+    Sends one HTTP request without automatically following redirects.
 
     Args:
-        opener (OpenerDirector): Client that holds the cookies.
-        url (str): Full local address.
-        data (dict[str, str] | None): Form fields. Makes the request a POST.
-            Defaults to None.
-        headers (dict[str, str] | None): Extra request headers.
-            Defaults to None.
+        opener (OpenerDirector): HTTP client holding cookies and redirect behaviour.
+        url (str): HTTP address under inspection.
+        data (dict[str, str] | None): Form fields; a non-None value makes the request a POST. Defaults to None.
+        headers (dict[str, str] | None): Optional extra headers for the request. Defaults to None.
 
     Returns:
-        tuple[int, dict, str]: Status, response headers and page text.
+        tuple[int, Mapping[str, str], str]: Status code, response headers and decoded page text.
+
+    Raises:
+        CaptureError: If the local server cannot be reached.
     """
     body = urlencode(data).encode() if data else None
     request = Request(url, data=body, headers=headers or {})
 
     try:
         response = opener.open(request, timeout=10)
+
     except HTTPError as error:
         response = error
+
+    except (URLError, TimeoutError, OSError) as error:
+        raise CaptureError("Cannot reach the local CTF server") from error
 
     with response:
         return (

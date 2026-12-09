@@ -4,14 +4,17 @@ from datetime import datetime, timezone
 from pathlib import Path
 from flask import Flask, current_app, g, request
 from werkzeug.wrappers import Response
+
 from ctf.telemetry.writer import EventLog
+from ctf.storage.database import get_session_epoch
+
 
 def common_fields() -> dict[str, str]:
     """
-    Returns the fields that link both streams for this request.
+    Returns the identifiers and timestamp shared by both event streams.
 
     Returns:
-        dict[str, str]: Run ID, request ID and timestamp.
+        dict[str, str]: The current run ID, request ID and request timestamp.
     """
     return {
         "run_id": current_app.extensions["event_log"].run_id,
@@ -21,7 +24,12 @@ def common_fields() -> dict[str, str]:
 
 
 def is_observer_request() -> bool:
-    """Checks for the observer's read of the protected page."""
+    """
+    Identifies an authorised protected-page observation request.
+
+    Returns:
+        bool: True when the method, path and observer key match.
+    """
     key = current_app.config["OBSERVER_KEY"]
     sent = request.headers.get("X-CTF-Observer", "")
     return (
@@ -33,7 +41,12 @@ def is_observer_request() -> bool:
 
 
 def start_request() -> None:
-    """Gives the request its ID and timestamp."""
+    """
+    Prepares observer status or allocate the activity request ID and timestamp.
+
+    Returns:
+        None: Stores per-request state on Flask g.
+    """
     g.observer = is_observer_request()
     if g.observer:
         return
@@ -46,15 +59,19 @@ def record_access(
         response: Response
 ) -> Response:
     """
-    Writes one access event without querying strings, bodies or cookies.
+    Records sanitised activity or attach observer-only response metadata.
 
     Args:
-        response (Response): Response about to be sent.
+        response (Response): Flask response about to be returned.
 
     Returns:
-        Response: The response, with run and request ID headers added.
+        Response: The response with the applicable identification headers.
     """
     if g.observer:
+        response.headers["X-CTF-Observation"] = "protected-page-v1"
+        response.headers["X-Run-ID"] = current_app.extensions["event_log"].run_id
+        response.headers["X-CTF-Epoch"] = get_session_epoch()
+        response.headers["Cache-Control"] = "no-store"
         return response
 
     event_log = current_app.extensions["event_log"]
@@ -77,14 +94,14 @@ def record_login(
         outcome: str
 ) -> None:
     """
-    Writes the application's decision on one login attempt.
+    Appends the application authentication decision for the current request.
 
     Args:
-        account (str): Fictional account name, or "unknown_account".
-        outcome (str): "accepted" or "rejected".
+        account (str): Fictional account name, or unknown_account for an unrecognised name.
+        outcome (str): Application decision: accepted or rejected.
 
     Returns:
-        None
+        None: Writes one authentication event to the current run.
     """
     current_app.extensions["event_log"].write("auth.jsonl", {
         **common_fields(),
@@ -98,13 +115,13 @@ def init_app(
         app: Flask
 ) -> None:
     """
-    Starts a new run and records every request.
+    Registers event logging state and Flask request hooks.
 
     Args:
-        app (Flask): Application being configured.
+        app (Flask): Application instance configured for the current operation.
 
     Returns:
-        None
+        None: Configures logging for the application instance.
     """
     app.extensions["event_log"] = EventLog(Path(app.config["RUNS_DIR"]))
     app.before_request(start_request)
