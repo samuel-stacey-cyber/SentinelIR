@@ -50,7 +50,9 @@ def rows(
     return [json.loads(line) for line in path.read_text().splitlines()]
 
 
+@pytest.mark.parametrize("episode, expected", [("successful_login", ["test_account"]), ("benign_mistake", [None, "test_account"])])
 def test_labels_are_separate_and_match_inputs(
+        episode, expected,
         server_url: str,
         tmp_path: Path
 ) -> None:
@@ -66,7 +68,7 @@ def test_labels_are_separate_and_match_inputs(
     """
 
     labels = run_episode(
-        "benign_mistake", "test-observer", tmp_path / "runs", server_url
+        episode, "test-observer", tmp_path / "runs", server_url
     )
     inputs = labels.parent.parent / "inputs"
     label = rows(labels)[0]
@@ -75,7 +77,7 @@ def test_labels_are_separate_and_match_inputs(
     assert [row["request_id"] for row in access] == label["request_ids"]
     assert [
         item["signed_in_account"] for item in label["observations"]
-    ] == [None, "test_account"]
+    ] == expected
     assert sum(row["path"] == "/account" for row in access) == 1
     assert sorted(path.name for path in inputs.iterdir()) == [
         "access.jsonl", "auth.jsonl",

@@ -1,70 +1,16 @@
-"""Handles website login, logout and the protected account page."""
-
-import secrets
-
-from flask import (
-    Blueprint,
-    abort,
-    make_response,
-    redirect,
-    render_template,
-    request,
-    session,
-    url_for,
-)
+"""Login, account and logout routes."""
+from flask import Blueprint, make_response, redirect, render_template, request, session, url_for
 from werkzeug.security import check_password_hash, generate_password_hash
 from werkzeug.wrappers import Response
-
-from ctf.db import get_session_epoch, get_user_by_username
-from ctf.event_logging import record_login
-
+from ctf.storage.database import get_session_epoch, get_user_by_username
+from ctf.security.csrf import csrf_token, require_csrf_token
+from ctf.security.sessions import is_signed_in
+from ctf.telemetry.hooks import record_login
 
 bp = Blueprint("auth", __name__)
 
-# Checked for unknown usernames so both failures do similar work.
+
 DUMMY_HASH = generate_password_hash("not_a_real_account")
-
-
-def csrf_token() -> str:
-    """
-    Returns this session's form token, creating it if needed.
-
-    Returns:
-        str: Token to place in a hidden form field.
-    """
-    if "csrf_token" not in session:
-        session["csrf_token"] = secrets.token_hex(16)
-
-    return session["csrf_token"]
-
-
-def require_csrf_token() -> None:
-    """
-    Stops a form submission whose token does not match the session.
-
-    Returns:
-        None: Aborts with status 400 on a missing or wrong token.
-    """
-    expected = session.get("csrf_token", "")
-    submitted = request.form.get("csrf_token", "")
-
-    if not expected or not secrets.compare_digest(
-        expected.encode(), submitted.encode()
-    ):
-        abort(400)
-
-
-def is_signed_in() -> bool:
-    """
-    Checks for a login made since the last database reset.
-
-    Returns:
-        bool: True if the session is still valid.
-    """
-    return (
-        "user_id" in session
-        and session.get("epoch") == get_session_epoch()
-    )
 
 
 @bp.route("/login", methods=["GET", "POST"])
@@ -106,6 +52,7 @@ def login() -> str | Response:
     return render_template(
         "login.html", error=error, csrf_token=csrf_token()
     )
+
 
 @bp.get("/account")
 def account() -> Response:

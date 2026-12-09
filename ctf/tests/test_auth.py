@@ -3,7 +3,7 @@ from flask import Flask
 from flask.testing import FlaskClient
 from werkzeug.test import TestResponse
 
-from ctf.db import get_db, init_db, reset_db
+from ctf.storage.database import get_db, init_db, reset_db
 
 
 def log_in(

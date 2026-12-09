@@ -6,6 +6,7 @@ from pathlib import Path
 
 import click
 from flask import Flask, current_app, g
+from flask.cli import with_appcontext
 from werkzeug.security import generate_password_hash
 
 
@@ -87,7 +88,7 @@ def init_db() -> None:
     )
     connection = get_db()
 
-    with current_app.open_resource("schema.sql") as schema:
+    with current_app.open_resource("storage/schema.sql") as schema:
         connection.executescript(schema.read().decode("utf-8"))
 
     with connection:
@@ -118,6 +119,7 @@ def reset_db() -> None:
 
 
 @click.command("init-db")
+@with_appcontext
 def init_db_command() -> None:
     """Creates and seeds the CTF database."""
     init_db()
@@ -125,6 +127,7 @@ def init_db_command() -> None:
 
 
 @click.command("reset-db")
+@with_appcontext
 def reset_db_command() -> None:
     """Resets the CTF accounts and sessions."""
     reset_db()

@@ -1,7 +1,7 @@
 import json
 from pathlib import Path
 
-from ctf import dev_capture
+from ctf.development.fixtures import capture as dev_capture
 
 
 def test_labels_follow_session_state(

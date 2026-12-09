@@ -4,7 +4,7 @@ import pytest
 from flask import Flask
 from flask.testing import FlaskClient
 
-from ctf.db import init_db
+from ctf.storage.database import init_db
 from ctf.web import create_app
 
 

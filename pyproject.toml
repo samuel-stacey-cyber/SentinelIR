@@ -37,4 +37,4 @@ exclude = [
 ]
 
 [tool.setuptools.package-data]
-ctf = ["templates/*.html", "schema.sql"]
+ctf = ["templates/*.html", "storage/schema.sql"]

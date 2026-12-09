@@ -1,13 +1,13 @@
 """Serves the local SentinelIR CTF website."""
 
-import os
-import secrets
-from pathlib import Path
 from typing import Any
 
 from flask import Flask, render_template
 
-from ctf import db, auth, event_logging
+from ctf.config import build_defaults
+from ctf.storage import database as db
+from ctf.routes import auth
+from ctf.telemetry import hooks as event_logging
 
 
 def create_app(
@@ -25,17 +25,7 @@ def create_app(
     """
 
     app = Flask(__name__, instance_relative_config=True)
-    app.config.from_mapping(
-        SECRET_KEY=os.environ.get("CTF_SECRET_KEY") or secrets.token_hex(32),
-        DATABASE=os.environ.get(
-            "CTF_DATABASE", str(Path(app.instance_path) / "ctf.sqlite3")
-        ),
-        RUNS_DIR=os.environ.get(
-            "CTF_RUNS_DIR", str(Path(app.instance_path) / "runs")
-        ),
-        OBSERVER_KEY=os.environ.get("CTF_OBSERVER_KEY"),
-        SESSION_COOKIE_SAMESITE="Lax"
-    )
+    app.config.from_mapping(build_defaults(app.instance_path))
 
     if test_config is not None:
         app.config.update(test_config)
@@ -50,7 +40,7 @@ def create_app(
         Renders the CTF home page.
 
         Returns:
-            str: _description_
+            str: The rendered home page HTML.
         """
 
         return render_template("home.html")

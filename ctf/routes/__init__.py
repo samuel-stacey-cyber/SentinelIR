@@ -1,0 +1,1 @@
+"""CTF routes components."""

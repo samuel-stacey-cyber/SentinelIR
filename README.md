@@ -402,6 +402,8 @@ source .venv/bin/activate
 
 # Local CTF Website
 
+See [the CTF README](ctf/README.md) for current implementation, module ownership, local commands and the milestone roadmap.
+
 The CTF in `ctf/` is separate from the SentinelIR CLI. It provides a home page, login and logout with fictional accounts, and a protected account page. Each server start creates a new run in `instance/runs/<run-id>/inputs/`, containing `access.jsonl` and `auth.jsonl`. To record a development episode, set the same `CTF_OBSERVER_KEY` in two terminals. Start `./run_ctf` in one and run this in the other:
 
 ```bash
@@ -637,3 +639,23 @@ SentinelIR currently prioritises:
 - Traceable engineering decisions
 
 SentinelIR is under active development as both a cybersecurity investigation toolkit and a final-year dissertation implementation artefact.
+
+
+### CTF module layout
+
+`ctf/web.py` remains the application factory and Flask resource root. Configuration
+is in `ctf/config.py`; routes, form/session protection, database access and event
+capture live in `routes/`, `security/`, `storage/` and `telemetry/` respectively.
+`development/` contains the HTTP runner, development episode definitions and
+separate offline fixtures. Templates and task drafts remain in their existing folders.
+
+Existing commands (`./run_ctf`, `python -m ctf.runner`, `python -m ctf.dev_capture`,
+`python -m ctf.scenario_fixture` and `python -m ctf.replay`) remain supported.
+Old fixture modules are import/CLI bridges; edit implementations in
+`ctf/development/fixtures/`. Tests that monkeypatch fixture internals should patch
+the implementation module, not a compatibility re-export.
+
+In the source checkout, runtime data defaults to the root `instance/` directory.
+For installed deployments set `CTF_DATABASE` and `CTF_RUNS_DIR` to explicit writable
+runtime locations shared with the runner. Runtime data must stay outside web-served
+and committed source. This refactor does not establish participant-ready deployment.
