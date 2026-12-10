@@ -26,8 +26,12 @@ def rows(
 
 
 @pytest.mark.parametrize("episode, expected_findings", [
-    ("successful_login", 0), ("benign_mistake", 0),
-    ("below_threshold", 0), ("repeated_failures", 1)
+    ("successful_login", 0),
+    ("benign_mistake", 0),
+    ("below_threshold", 0),
+    ("repeated_failures", 1),
+    ("failures_then_success", 1),
+    ("multi_account_guessing", 1),
 ])
 def test_web_capture_and_paired_cli(
     episode,
@@ -78,6 +82,46 @@ def test_web_capture_and_paired_cli(
             for item in label["observations"]
         )
 
+    if episode == "multi_account_guessing":
+        expected_accounts = [
+            "test_account",
+            "alex_demo",
+            "sam_demo",
+            "casey_demo",
+            "jordan_demo",
+        ]
+
+        assert len(submissions) == 5
+        assert label["verification_status"] == "verified"
+        assert label["initial_signed_in_account"] is None
+        assert label["actor"] == "simulated_attacker"
+
+        assert [
+            item["attempted_account"]
+            for item in label["observations"]
+        ] == expected_accounts
+
+        auth_rows = rows(auth)
+
+        assert [
+            row["account"]
+            for row in auth_rows
+        ] == expected_accounts
+
+        assert [
+            row["outcome"]
+            for row in auth_rows
+        ] == ["rejected"] * 5
+
+        elapsed = (
+            datetime.fromisoformat(submissions[-1]["timestamp"])
+            - datetime.fromisoformat(submissions[0]["timestamp"])
+        )
+
+        assert elapsed.total_seconds() <= 10, (
+            "Development burst exceeded ten seconds; preserve the capture."
+        )
+
     for combined in (False, True):
         command = [
             sys.executable,
@@ -109,8 +153,89 @@ def test_web_capture_and_paired_cli(
             assert finding["five_failures_confirmed"] is (True if combined else None)
             assert finding["request_ids"] == [row["request_id"] for row in submissions]
 
+            if episode == "multi_account_guessing":
+                if combined:
+                    assert (
+                        finding["multi_account_rejections_confirmed"]
+                        is True
+                    )
+                    assert finding["targeted_accounts"] == sorted([
+                        "test_account",
+                        "alex_demo",
+                        "sam_demo",
+                        "casey_demo",
+                        "jordan_demo",
+                    ])
+                else:
+                    assert (
+                        finding["multi_account_rejections_confirmed"]
+                        is None
+                    )
+                    assert finding["targeted_accounts"] is None
+
     assert access.read_bytes() == before
     assert not (isolated / "labels.jsonl").exists()
+
+
+def test_multi_account_confirmation_requires_distinct_accounts(
+        server_url,
+        tmp_path
+) -> None:
+    """
+    Check that five rejected logins need five distinct accounts for confirmation.
+
+    Args:
+        server_url (str): Origin supplied by the local CTF server fixture.
+        tmp_path (Path): Temporary directory supplied by pytest.
+
+    Returns:
+        None: Assertions separate failure confirmation from account diversity.
+    """
+    labels = run_episode(
+        "multi_account_guessing",
+        "test-observer",
+        tmp_path / "runs",
+        server_url
+    )
+
+    inputs = labels.parent.parent / "inputs"
+    auth_path = inputs / "auth.jsonl"
+    auth_rows = rows(auth_path)
+
+    normal = replay(
+        inputs / "access.jsonl",
+        auth_path
+    )
+    normal_finding, = normal["findings"]
+
+    assert normal_finding["five_failures_confirmed"] is True
+    assert (
+        normal_finding["multi_account_rejections_confirmed"]
+        is True
+    )
+    assert len(normal_finding["targeted_accounts"]) == 5
+
+    auth_rows[-1]["account"] = auth_rows[0]["account"]
+
+    auth_path.write_text(
+        "".join(
+            json.dumps(row) + "\n"
+            for row in auth_rows
+        )
+    )
+
+    reduced = replay(
+        inputs / "access.jsonl",
+        auth_path
+    )
+    reduced_finding, = reduced["findings"]
+
+    assert reduced_finding["five_failures_confirmed"] is True
+    assert (
+        reduced_finding["multi_account_rejections_confirmed"]
+        is None
+    )
+    assert reduced_finding["targeted_accounts"] is None
 
 
 @pytest.mark.parametrize("fault", ["missing", "duplicate", "conflicting"])
@@ -198,3 +323,72 @@ def test_exact_rule_boundaries(
     ]
     access.write_text("".join(json.dumps(row) + "\n" for row in events))
     assert len(replay(access)["findings"]) == expected
+
+
+@pytest.mark.parametrize(
+    "fault",
+    [
+        "missing",
+        "duplicate",
+        "conflicting",
+    ],
+)
+def test_multi_account_confirmation_requires_unambiguous_auth(
+    fault,
+    server_url,
+    tmp_path
+) -> None:
+    """
+    Checks that ambiguous auth evidence cannot confirm multi-account rejections.
+
+    Args:
+        fault (str): Authentication-evidence fault applied to the last request.
+        server_url (str): Origin supplied by the local CTF server fixture.
+        tmp_path (Path): Temporary directory supplied by pytest.
+
+    Returns:
+        None: Assertions retain the access signal but withhold confirmation.
+    """
+    labels = run_episode(
+        "multi_account_guessing",
+        "test-observer",
+        tmp_path / "runs",
+        server_url
+    )
+
+    original = labels.parent.parent / "inputs"
+    inputs = tmp_path / f"multi-account-{fault}"
+
+    shutil.copytree(original, inputs)
+
+    auth_path = inputs / "auth.jsonl"
+    auth_rows = rows(auth_path)
+    last = auth_rows[-1]
+
+    if fault == "missing":
+        auth_rows.pop()
+    elif fault == "duplicate":
+        auth_rows.append(dict(last))
+    else:
+        auth_rows.append({
+            **last,
+            "account": "test_account",
+        })
+
+    auth_path.write_text(
+        "".join(
+            json.dumps(row) + "\n"
+            for row in auth_rows
+        )
+    )
+
+    result = replay(
+        inputs / "access.jsonl",
+        auth_path
+    )
+    finding, = result["findings"]
+
+    assert finding["five_failures_confirmed"] is None
+    assert finding["multi_account_rejections_confirmed"] is None
+    assert finding["targeted_accounts"] is None
+    assert result["match_counts"][fault] == 1

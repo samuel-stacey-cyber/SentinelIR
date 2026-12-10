@@ -3,7 +3,12 @@ from flask import Flask
 from flask.testing import FlaskClient
 from werkzeug.test import TestResponse
 
-from ctf.storage.database import get_db, init_db, reset_db
+from ctf.storage.database import (
+    FICTIONAL_ACCOUNTS,
+    get_db,
+    init_db,
+    reset_db
+)
 
 
 def log_in(
@@ -34,12 +39,33 @@ def test_public_pages_load(
 def test_seeding_twice_keeps_hashed_unique_accounts(
         app: Flask
 ) -> None:
+    """
+    Check that repeated initialisation keeps the fictional seed accounts unique.
+
+    Args:
+        app (Flask): Isolated CTF application supplied by the test fixture.
+
+    Returns:
+        None: Assertions verify account count, names and password hashing.
+    """
     with app.app_context():
         init_db()
         rows = get_db().execute("SELECT * FROM accounts").fetchall()
 
-    assert len(rows) == 3
-    assert all(row["password_hash"].startswith("scrypt:") for row in rows)
+    expected_names = {
+        username
+        for username, _ in FICTIONAL_ACCOUNTS
+    }
+
+    assert len(rows) == len(FICTIONAL_ACCOUNTS)
+    assert {
+        row["username"]
+        for row in rows
+    } == expected_names
+    assert all(
+        row["password_hash"].startswith("scrypt:")
+        for row in rows
+    )
 
 
 def test_signed_out_account_redirects(
@@ -119,7 +145,7 @@ def test_reset_restores_accounts_and_ends_sessions(
         reset_db()
         count = get_db().execute("SELECT COUNT(*) FROM accounts").fetchone()
 
-    assert count[0] == 3
+    assert count[0] == 5
     assert client.get("/account").status_code == 302
     log_in(client, "test_account", "fixture_password")
     assert client.get("/account").status_code == 200

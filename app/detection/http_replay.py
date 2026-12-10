@@ -16,7 +16,7 @@ def read_records(
         fields: set[str]
 ) -> list[dict]:
     """
-    Loads JSONL detector records and enforce the exact allowed field set.
+    Load JSONL detector records and enforce the exact allowed field set.
 
     Args:
         path (Path): File or route being inspected.
@@ -28,14 +28,17 @@ def read_records(
     Raises:
         ValueError: If a record is not an object with exactly the permitted keys.
     """
-
     records = []
 
     with path.open(encoding="utf-8") as stream:
         for number, line in enumerate(stream, start=1):
             row = json.loads(line)
+
             if not isinstance(row, dict) or row.keys() != fields:
-                raise ValueError(f"{path}, line {number}: unexpected record fields")
+                raise ValueError(
+                    f"{path}, line {number}: unexpected record fields"
+                )
+
             records.append(row)
 
     return records
@@ -46,29 +49,31 @@ def replay(
         auth_path: Path | None = None
 ) -> dict:
     """
-    Finds repeated login submissions and qualify them using available auth evidence.
+    Find bounded repeated login submissions and enrich them with auth evidence.
 
     Args:
         access_path (Path): Saved sanitised access stream.
-        auth_path (Path | None): Additional authentication stream for combined replay. Defaults to None.
+        auth_path (Path | None): Additional authentication stream for
+            combined replay. Defaults to None.
 
     Returns:
         dict: Replay mode, matching counts and evidence-supported findings.
     """
-
     outcomes = defaultdict(list)
+
     if auth_path is not None:
         for row in read_records(auth_path, AUTH):
             key = (row["run_id"], row["request_id"])
             outcomes[key].append((
                 row["event"],
                 row["account"],
-                row["outcome"]
+                row["outcome"],
             ))
 
     groups = defaultdict(list)
     seen = set()
     login_keys = set()
+
     for row in read_records(access_path, ACCESS):
         key = (row["run_id"], row["request_id"])
 
@@ -76,6 +81,7 @@ def replay(
             raise ValueError(f"Duplicate access request: {key}")
 
         seen.add(key)
+
         if row["method"] == "POST" and row["path"] == "/login":
             login_keys.add(key)
             time = datetime.fromisoformat(row["timestamp"])
@@ -83,9 +89,15 @@ def replay(
             if time.utcoffset() is None:
                 raise ValueError("Expected a timestamp with a UTC offset")
 
-            groups[row["run_id"], row["source"]].append((time, row["request_id"]))
+            groups[row["run_id"], row["source"]].append((
+                time,
+                row["request_id"],
+            ))
 
-    counts = dict.fromkeys(("matched", "missing", "duplicate", "conflicting"), 0)
+    counts = dict.fromkeys(
+        ("matched", "missing", "duplicate", "conflicting"),
+        0,
+    )
     confirmed = {}
 
     if auth_path is not None:
@@ -98,18 +110,28 @@ def replay(
                 category = "conflicting"
             elif len(matches) > 1:
                 category = "duplicate"
-            elif matches[0][0] != "login" or matches[0][2] not in ("accepted", "rejected"):
+            elif (
+                matches[0][0] != "login"
+                or matches[0][2] not in ("accepted", "rejected")
+            ):
                 category = "conflicting"
             else:
                 category = "matched"
-                confirmed[key] = matches[0][2]
+                confirmed[key] = (
+                    matches[0][1],
+                    matches[0][2],
+                )
+
             counts[category] += 1
 
         counts["orphan_rows"] = sum(
-            len(rows) for key, rows in outcomes.items() if key not in login_keys
+            len(rows)
+            for key, rows in outcomes.items()
+            if key not in login_keys
         )
 
     findings = []
+
     for (run_id, source), requests in sorted(groups.items()):
         requests.sort()
         previous_end = -1
@@ -120,7 +142,10 @@ def replay(
             if requests[end][0] - requests[start][0] > WINDOW:
                 continue
 
-            ids = [request_id for _, request_id in requests[start:end + 1]]
+            ids = [
+                request_id
+                for _, request_id in requests[start:end + 1]
+            ]
 
             if start > previous_end:
                 finding = {
@@ -129,22 +154,74 @@ def replay(
                     "signal": "repeated_login_submissions",
                     "request_ids": ids,
                     "five_failures_confirmed": None,
+                    "success_after_failures_confirmed": None,
+                    "success_request_id": None,
+                    "multi_account_rejections_confirmed": None,
+                    "targeted_accounts": None,
                 }
                 findings.append(finding)
             else:
                 finding["request_ids"].extend(
-                    request_id for _, request_id in requests[previous_end + 1:end + 1]
+                    request_id
+                    for _, request_id
+                    in requests[previous_end + 1:end + 1]
                 )
-            if auth_path is not None and all(
-                confirmed.get((run_id, request_id)) == "rejected"
-                for request_id in ids
-            ):
-                finding["five_failures_confirmed"] = True
+
+            if auth_path is not None:
+                rejection_evidence = [
+                    confirmed.get((run_id, request_id))
+                    for request_id in ids
+                ]
+
+                if all(
+                    evidence is not None
+                    and evidence[1] == "rejected"
+                    for evidence in rejection_evidence
+                ):
+                    finding["five_failures_confirmed"] = True
+
+                    rejected_accounts = {
+                        evidence[0]
+                        for evidence in rejection_evidence
+                        if evidence is not None
+                    }
+
+                    if len(rejected_accounts) == THRESHOLD:
+                        finding[
+                            "multi_account_rejections_confirmed"
+                        ] = True
+                        finding["targeted_accounts"] = sorted(
+                            rejected_accounts
+                        )
+
+                    if len(rejected_accounts) == 1:
+                        rejected_account = next(iter(rejected_accounts))
+
+                        for later_time, later_request_id in requests[end + 1:]:
+                            if later_time - requests[start][0] > WINDOW:
+                                break
+
+                            later_evidence = confirmed.get((
+                                run_id,
+                                later_request_id,
+                            ))
+
+                            if later_evidence == (
+                                rejected_account,
+                                "accepted",
+                            ):
+                                finding[
+                                    "success_after_failures_confirmed"
+                                ] = True
+                                finding[
+                                    "success_request_id"
+                                ] = later_request_id
+                                break
 
             previous_end = end
 
     return {
         "mode": "access_only" if auth_path is None else "combined",
         "match_counts": counts if auth_path is not None else None,
-        "findings": findings
+        "findings": findings,
     }
