@@ -1,4 +1,7 @@
-"""Development HTTP capture through both public replay modes; no formal metrics."""
+"""
+Development HTTP capture through both
+public replay modes; no formal metrics.
+"""
 import json
 import shutil
 import subprocess
@@ -40,16 +43,19 @@ def test_web_capture_and_paired_cli(
     tmp_path
 ):
     """
-    Capture real HTTP activity and verify deterministic replay in both CLI modes.
+    Capture real HTTP activity and verify
+    deterministic replay in both CLI modes.
 
     Args:
         episode (str): Development episode selected for the test.
-        expected_findings (int): Number of findings expected for the isolated episode.
+        expected_findings (int): Number of findings expected
+            for the isolated episode.
         server_url (str): Origin supplied by the running local-server fixture.
         tmp_path (Path): Temporary directory supplied by pytest.
 
     Returns:
-        None: Assertions check findings, matching counts and unchanged access inputs.
+        None: Assertions check findings, matching counts
+            and unchanged access inputs.
     """
     labels = run_episode(
         episode,
@@ -75,7 +81,8 @@ def test_web_capture_and_paired_cli(
             - datetime.fromisoformat(submissions[0]["timestamp"])
         )
         assert elapsed.total_seconds() <= 10, (
-            "Machine too slow for this development burst; do not edit capture timestamps."
+            "Machine too slow for this development burst; "
+            "do not edit capture timestamps."
         )
         assert all(
             item["signed_in_account"] is None
@@ -145,13 +152,43 @@ def test_web_capture_and_paired_cli(
 
         if combined:
             assert report["match_counts"] == dict(
-                matched=len(submissions), missing=0, duplicate=0, conflicting=0, orphan_rows=0
+                matched=len(submissions),
+                missing=0,
+                duplicate=0,
+                conflicting=0,
+                orphan_rows=0
             )
         if expected_findings:
             finding, = report["findings"]
 
-            assert finding["five_failures_confirmed"] is (True if combined else None)
-            assert finding["request_ids"] == [row["request_id"] for row in submissions]
+            assert (
+                finding["five_failures_confirmed"]
+                is (True if combined else None)
+            )
+            assert (
+                finding["request_ids"] ==
+                [row["request_id"] for row in submissions]
+            )
+
+            success_confirmed = (
+                combined
+                and episode == "failures_then_success"
+            )
+
+            assert (
+                finding["success_after_failures_confirmed"]
+                is (
+                    True
+                    if success_confirmed
+                    else None
+                )
+            )
+
+            assert finding["success_request_id"] == (
+                submissions[-1]["request_id"]
+                if success_confirmed
+                else None
+            )
 
             if episode == "multi_account_guessing":
                 if combined:
@@ -182,7 +219,8 @@ def test_multi_account_confirmation_requires_distinct_accounts(
         tmp_path
 ) -> None:
     """
-    Check that five rejected logins need five distinct accounts for confirmation.
+    Check that five rejected logins need five distinct accounts
+        for confirmation.
 
     Args:
         server_url (str): Origin supplied by the local CTF server fixture.
@@ -245,7 +283,8 @@ def test_ambiguous_auth_does_not_confirm_failure(
         tmp_path
 ):
     """
-    Modify a copied auth stream and verify that ambiguous evidence cannot confirm failures.
+    Modify a copied auth stream and verify that ambiguous
+        evidence cannot confirm failures.
 
     Args:
         fault (str): Evidence or transport fault to inject.
@@ -278,7 +317,10 @@ def test_ambiguous_auth_does_not_confirm_failure(
             "account": "different_test_account"
         })
 
-    (inputs / "auth.jsonl").write_text("".join(json.dumps(row) + "\n" for row in auth))
+    (inputs / "auth.jsonl").write_text(
+        "".join(json.dumps(row) + "\n"
+                for row in auth)
+    )
     result = replay(
         inputs / "access.jsonl",
         inputs / "auth.jsonl"
@@ -286,6 +328,147 @@ def test_ambiguous_auth_does_not_confirm_failure(
     finding, = result["findings"]
     assert finding["five_failures_confirmed"] is None
     assert result["match_counts"][fault] == 1
+
+
+@pytest.mark.parametrize(
+    "fault",
+    [
+        "missing",
+        "duplicate",
+        "conflicting",
+    ],
+)
+def test_ambiguous_success_auth_does_not_confirm_success(
+        fault,
+        server_url,
+        tmp_path
+) -> None:
+    """
+    Check ambiguous later-success evidence cannot confirm success.
+
+    Args:
+        fault (str): Evidence fault applied to the accepted auth row.
+        server_url (str): Origin supplied by the local CTF server fixture.
+        tmp_path (Path): Temporary directory supplied by pytest.
+
+    Returns:
+        None: Assertions preserve confirmed failures but withhold success.
+    """
+    labels = run_episode(
+        "failures_then_success",
+        "test-observer",
+        tmp_path / "runs",
+        server_url
+    )
+
+    original = labels.parent.parent / "inputs"
+    inputs = tmp_path / f"success-{fault}-inputs"
+
+    shutil.copytree(
+        original,
+        inputs
+    )
+
+    auth_path = inputs / "auth.jsonl"
+    auth_rows = rows(auth_path)
+    last = auth_rows[-1]
+
+    if fault == "missing":
+        auth_rows.pop()
+
+    elif fault == "duplicate":
+        auth_rows.append(
+            dict(last)
+        )
+
+    else:
+        auth_rows.append({
+            **last,
+            "outcome": "rejected",
+        })
+
+    auth_path.write_text(
+        "".join(
+            json.dumps(row) + "\n"
+            for row in auth_rows
+        )
+    )
+
+    result = replay(
+        inputs / "access.jsonl",
+        auth_path
+    )
+
+    finding, = result["findings"]
+
+    assert finding["five_failures_confirmed"] is True
+
+    assert (
+        finding["success_after_failures_confirmed"]
+        is None
+    )
+
+    assert finding["success_request_id"] is None
+
+    assert result["match_counts"][fault] == 1
+
+
+def test_success_after_failures_requires_same_account(
+        server_url,
+        tmp_path
+) -> None:
+    """
+    Check an accepted login for another account does not qualify.
+
+    Args:
+        server_url (str): Origin supplied by the local CTF server fixture.
+        tmp_path (Path): Temporary directory supplied by pytest.
+
+    Returns:
+        None: Assertions require account continuity.
+    """
+    labels = run_episode(
+        "failures_then_success",
+        "test-observer",
+        tmp_path / "runs",
+        server_url
+    )
+
+    original = labels.parent.parent / "inputs"
+    inputs = tmp_path / "different-account-inputs"
+
+    shutil.copytree(
+        original,
+        inputs
+    )
+
+    auth_path = inputs / "auth.jsonl"
+    auth_rows = rows(auth_path)
+
+    auth_rows[-1]["account"] = "alex_demo"
+
+    auth_path.write_text(
+        "".join(
+            json.dumps(row) + "\n"
+            for row in auth_rows
+        )
+    )
+
+    result = replay(
+        inputs / "access.jsonl",
+        auth_path
+    )
+
+    finding, = result["findings"]
+
+    assert finding["five_failures_confirmed"] is True
+
+    assert (
+        finding["success_after_failures_confirmed"]
+        is None
+    )
+
+    assert finding["success_request_id"] is None
 
 
 @pytest.mark.parametrize("seconds, count, expected", [
@@ -298,10 +481,12 @@ def test_exact_rule_boundaries(
         tmp_path
 ):
     """
-    Check threshold and window boundaries using explicitly synthetic timestamps.
+    Check threshold and window boundaries using
+        explicitly synthetic timestamps.
 
     Args:
-        seconds (float): Total interval between the first and last synthetic submissions.
+        seconds (float): Total interval between the first
+            and last synthetic submissions.
         count (int): Number of synthetic login submissions.
         expected (int): Expected number of findings at this boundary.
         tmp_path (Path): Temporary directory supplied by pytest.
@@ -314,7 +499,9 @@ def test_exact_rule_boundaries(
     events = [dict(
         run_id="synthetic-boundary",
         request_id=f"r{i}",
-        timestamp=(start + timedelta(seconds=i * seconds / (count-1))).isoformat(),
+        timestamp=(
+            start + timedelta(seconds=i * seconds / (count-1))
+        ).isoformat(),
         source="source-01",
         method="POST",
         path="/login",
@@ -339,7 +526,8 @@ def test_multi_account_confirmation_requires_unambiguous_auth(
     tmp_path
 ) -> None:
     """
-    Checks that ambiguous auth evidence cannot confirm multi-account rejections.
+    Checks that ambiguous auth evidence cannot
+        confirm multi-account rejections.
 
     Args:
         fault (str): Authentication-evidence fault applied to the last request.

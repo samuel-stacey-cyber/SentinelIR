@@ -41,6 +41,16 @@ Only POST /login requests are eligible for an authentication match. Ordinary GET
 
 Boundary tests use explicitly synthetic timestamp-controlled inputs. Live HTTP tests use real captured timestamps and fail if the machine takes too long for the intended ten-second burst. Do not alter captures or retune the rule just to force a passing result. These are engineering checks, not precision/recall estimates or formal RQ2 results.
 
+## Failures followed by success (development)
+
+`failures_then_success` submits five wrong passwords followed by a correct password for the same fictional account, with a configured 0.25-second pause between attempts.
+
+For a six-submission burst inside the existing ten-second development window, both replay modes retain one repeated-submission finding. Access-only replay cannot establish authentication outcomes. Combined replay confirms a five-rejection window and may additionally set `success_after_failures_confirmed=true` with the accepted request ID when the later uniquely matched accepted authentication event belongs to the same fictional account.
+
+Separate protected-page observations show five signed-out states followed by the fictional account being signed in. These observations remain independent of detector output.
+
+This confirms the observed authentication sequence only. It does not establish malicious intent or account compromise. `dev-01` is development material and is not a reserved formal evaluation variant.
+
 ## Standard multi-account guessing (development)
 
 `multi_account_guessing` submits five rejected logins from one development source against five distinct seeded fictional accounts inside the existing ten-second development window.
