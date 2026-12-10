@@ -12,9 +12,14 @@ from ctf.storage.database import reset_db
 
 
 @pytest.mark.parametrize("url", [
-    "https://127.0.0.1", "http://example.com", "http://localhost:5000",
-    "http://127.0.0.1:0", "http://127.0.0.1/path", "http://user@127.0.0.1",
+    "https://127.0.0.1",
+    "http://example.com",
+    "http://localhost:5000",
+    "http://127.0.0.1:0",
+    "http://127.0.0.1/path",
+    "http://user@127.0.0.1",
     "http://127.0.0.1?x=1",
+    "http://127.0.0.1:65536",
 ])
 def test_only_explicit_loopback_origins(
     url: str
@@ -30,6 +35,28 @@ def test_only_explicit_loopback_origins(
     """
     with pytest.raises(CaptureError):
         local_origin(url)
+
+
+@pytest.mark.parametrize(
+    "url",
+    [
+        "http://127.0.0.1:1",
+        "http://127.0.0.1:65535",
+    ],
+)
+def test_valid_loopback_port_boundaries(
+        url: str
+) -> None:
+    """
+    Checks that the inclusive valid TCP port boundaries are accepted.
+
+    Args:
+        url (str): Valid loopback origin at a TCP port boundary.
+
+    Returns:
+        None: Asserts that the origin is returned unchanged.
+    """
+    assert local_origin(url) == url
 
 
 @pytest.mark.parametrize("html", [
@@ -80,20 +107,24 @@ def test_faults_abort_without_success_labels(
     def broken(
             opener,
             url,
-            data = None,
-            headers = None
+            data=None,
+            headers=None
     ):
         """
-        Inject the selected transport or reset fault into otherwise real HTTP responses.
+        Inject the selected fault into otherwise real HTTP responses.
 
         Args:
-            opener (OpenerDirector): HTTP client holding cookies and redirect behaviour.
+            opener (OpenerDirector): HTTP client holding cookies and
+                redirect behaviour.
             url (str): HTTP address under inspection.
-            data (dict[str, str] | None): Form fields; a non-None value makes the request a POST. Defaults to None.
-            headers (dict[str, str] | None): Optional request headers used to recognise observer probes. Defaults to None.
+            data (dict[str, str] | None): Optional form fields.
+                Defaults to None.
+            headers (dict[str, str] | None): Optional request headers.
+                Defaults to None.
 
         Returns:
-            tuple[int, Mapping[str, str], str]: The modified response used by the test.
+            tuple[int, Mapping[str, str], str]: Modified response used by
+                the test.
         """
         nonlocal last_id, observations
         observing = bool(headers and "X-CTF-Observer" in headers)
@@ -138,7 +169,9 @@ def test_faults_abort_without_success_labels(
             tmp_path / "runs",
             server_url
         )
-    assert not list((tmp_path / "runs").glob("*/evaluation/labels.jsonl"))
+    assert not list(
+        (tmp_path / "runs").glob("*/evaluation/labels.jsonl")
+    )
 
 
 def test_reset_between_episodes_keeps_run_but_changes_sessions(

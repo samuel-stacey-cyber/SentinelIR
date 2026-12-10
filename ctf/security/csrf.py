@@ -1,6 +1,9 @@
 """Session-bound form tokens."""
+
 import secrets
+
 from flask import abort, request, session
+
 
 def csrf_token() -> str:
     """

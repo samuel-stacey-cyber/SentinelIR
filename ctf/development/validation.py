@@ -1,18 +1,19 @@
 """Validates local transport and parses explicit page fields for development capture."""
+
+import re
 from html.parser import HTMLParser
 from urllib.parse import urlsplit
-import re
 
 
 class CaptureError(RuntimeError):
-    """The activity cannt be recorded as a verified development episode."""
+    """The activity cannot be recorded as a verified development episode."""
 
 
 def local_origin(
-        value:str
+        value: str
 ) -> str:
     """
-    Validates a HTTP IPv4 loopback origin without credentials or URL extras.
+    Validates an HTTP IPv4 loopback origin without credentials or URL extras.
 
     Args:
         value (str): Local server address to validate and normalise.
@@ -30,10 +31,16 @@ def local_origin(
     except ValueError as exc:
         raise CaptureError("Invalid local server address.") from exc
 
-    if (parsed.scheme != "http" or parsed.hostname != "127.0.0.1"
-        or parsed.username is not None or parsed.password is not None
-        or parsed.path not in ("", "/") or parsed.query or parsed.fragment
-        or not 1 <= port <= 655365):
+    if (
+        parsed.scheme != "http"
+        or parsed.hostname != "127.0.0.1"
+        or parsed.username is not None
+        or parsed.password is not None
+        or parsed.path not in ("", "/")
+        or parsed.query
+        or parsed.fragment
+        or not 1 <= port <= 65535
+    ):
         raise CaptureError("Use http://127.0.0.1:<port> only.")
 
     return f"http://127.0.0.1:{port}"
@@ -58,7 +65,6 @@ def expected_redirect(
     return location in (path, origin + path)
 
 
-
 class Fields(HTMLParser):
     def __init__(self):
         """
@@ -75,13 +81,14 @@ class Fields(HTMLParser):
             self,
             tag: str,
             attrs: list[tuple[str, str | None]]
-        ) -> None:
+    ) -> None:
         """
         Collects CSRF values and explicitly identified account fields from HTML.
 
         Args:
             tag (str): Name of the HTML start tag.
-            attrs (list[tuple[str, str | None]]): Attributes supplied by HTMLParser.
+            attrs (list[tuple[str, str | None]]): Attributes supplied by
+                HTMLParser.
 
         Returns:
             None

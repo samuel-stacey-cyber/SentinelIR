@@ -16,7 +16,14 @@ def test_cli_init_and_reset_without_outer_app_context(app):
     client.get("/login")
     with client.session_transaction() as session:
         token = session["csrf_token"]
-    client.post("/login", data={"username": "test_account", "password": "fixture_password", "csrf_token": token})
+    client.post(
+        "/login",
+        data={
+            "username": "test_account",
+            "password": "fixture_password",
+            "csrf_token": token,
+        },
+    )
     assert client.get("/account").status_code == 200
     result = runner.invoke(args=["reset-db"])
     assert result.exit_code == 0, result.output

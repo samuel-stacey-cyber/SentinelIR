@@ -35,7 +35,7 @@ def now() -> str:
 
 
 def run_episode(
-        name:str,
+        name: str,
         observer_key: str,
         runs_directory: Path = DEFAULT_RUNS,
         base_url: str = BASE_URL
@@ -50,8 +50,10 @@ def run_episode(
     Args:
         name (str): Development episode key in EPISODES.
         observer_key (str): Observer key matching the server configuration.
-        runs_directory (Path): Directory in which the server stores captured runs. Defaults to DEFAULT_RUNS.
-        base_url (str): HTTP IPv4 loopback origin of the development server. Defaults to BASE_URL.
+        runs_directory (Path): Directory in which the server stores
+            captured runs. Defaults to DEFAULT_RUNS.
+        base_url (str): HTTP IPv4 loopback origin of the development
+            server. Defaults to BASE_URL.
 
     Returns:
         Path: The evaluation labels file to which the completed episode was appended.
@@ -138,24 +140,28 @@ def run_episode(
 
     def activity(
             path,
-            data = None
+            data=None
     ) -> tuple[int, str]:
         """
         Send an activity request and record its unique request ID.
 
         Args:
             path (str): Local route to request, beginning with a slash.
-            data (dict[str, str] | None): Form fields; a non-None value makes the request a POST. Defaults to None.
+            data (dict[str, str] | None): Optional form fields. A non-None
+                value makes the request a POST. Defaults to None.
 
         Returns:
-            tuple[int, Mapping[str, str], str]: Status, response headers and page text.
+            tuple[int, Mapping[str, str], str]: Status, response headers
+                and page text.
 
         Raises:
-            CaptureError: If response identifiers are invalid, duplicated or from another run.
+            CaptureError: If response identifiers are invalid, duplicated
+                or from another run.
         """
         status, headers, page = send(opener, origin + path, data)
         bind_run(headers)
         request_id = checked_id(headers.get("X-Request-ID"), "request")
+
         if request_id in request_ids:
             raise CaptureError("Duplicate request identifier in the episode.")
 
@@ -181,18 +187,25 @@ def run_episode(
             "password": password
         })
         submission_id = request_ids[-1]
-        if (status == 302
+        if (
+            status == 302
             and expected_redirect(
                 headers.get("Location", ""),
                 "/account",
-                origin)
-            ):
+                origin
+            )
+        ):
             account_status, _, _ = activity("/account")
+
             if account_status != 200:
-                raise CaptureError("Redirected account page was unavailable.")
+                raise CaptureError(
+                    "Redirected account page was unavailable."
+                )
 
         elif status != 200:
-            raise CaptureError("Login submission returned an unexpected response.")
+            raise CaptureError(
+                "Login submission returned an unexpected response."
+            )
 
         observations.append({
             "request_id": submission_id,
@@ -203,18 +216,28 @@ def run_episode(
 
     run_directory = Path(runs_directory) / run_id
 
-    if not (run_directory / "inputs" / "access.jsonl").is_file():
-        raise CaptureError("Captured access stream not found in the selected run directory.")
+    access_path = run_directory / "inputs" / "access.jsonl"
+
+    if not access_path.is_file():
+        raise CaptureError(
+            "Captured access stream not found in the selected run directory."
+        )
 
     labels = run_directory / "evaluation" / "labels.jsonl"
     labels.parent.mkdir(exist_ok=True)
 
     record = {
-        "run_id": run_id, "episode_id": uuid4().hex,
-        "scenario": name, "variant": episode["variant"], "actor": episode["actor"],
-        "started": started, "ended": now(), "request_ids": request_ids,
+        "run_id": run_id,
+        "episode_id": uuid4().hex,
+        "scenario": name,
+        "variant": episode["variant"],
+        "actor": episode["actor"],
+        "started": started,
+        "ended": now(),
+        "request_ids": request_ids,
         "initial_signed_in_account": initial_account,
-        "verification_status": "verified", "observation_method": "protected-page-v1",
+        "verification_status": "verified",
+        "observation_method": "protected-page-v1",
         "observations": observations,
     }
 
@@ -241,10 +264,14 @@ def main() -> None:
         parser.error("Set CTF_OBSERVER_KEY to the same value as the server.")
 
     try:
-        print(run_episode(
-            args.episode,
-            key,
-            Path(os.environ.get("CTF_RUNS_DIR", DEFAULT_RUNS)), args.base_url))
+        print(
+            run_episode(
+                args.episode,
+                key,
+                Path(os.environ.get("CTF_RUNS_DIR", DEFAULT_RUNS)),
+                args.base_url
+            )
+        )
 
     except (CaptureError, OSError) as error:
         parser.exit(1, f"Capture stopped: {error}\n")

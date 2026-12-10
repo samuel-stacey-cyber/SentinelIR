@@ -50,7 +50,8 @@ def replay(
 
     Args:
         access_path (Path): Saved sanitised access stream.
-        auth_path (Path | None): Additional authentication stream for combined replay. Defaults to None.
+        auth_path (Path | None): Additional authentication stream for
+            combined replay. Defaults to None.
 
     Returns:
         dict: Replay mode, matching counts and evidence-supported findings.

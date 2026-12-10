@@ -71,16 +71,26 @@ def test_replay_evidence(
             assert report["match_counts"] is None
             assert finding["five_failures_confirmed"] is None
         else:
-            counts = dict(matched=5, missing=0, duplicate=0, conflicting=0,
-                        orphan_rows=1)
+            counts = dict(
+                matched=5,
+                missing=0,
+                duplicate=0,
+                conflicting=0,
+                orphan_rows=1,
+            )
             counts[case] += 1
             assert report["match_counts"] == counts
             expected = True if case == "matched" else None
             assert finding["five_failures_confirmed"] is expected
 
 
-@pytest.mark.parametrize("stream,field", [("access", "intended_activity"),
-                                        ("auth", "participant_allocation")])
+@pytest.mark.parametrize(
+    "stream,field",
+    [
+        ("access", "intended_activity"),
+        ("auth", "participant_allocation"),
+    ],
+)
 def test_reject_evaluation_fields(
         tmp_path: Path,
         stream: str,
