@@ -26,8 +26,11 @@ def rows(
 
 
 @pytest.mark.parametrize("episode, expected_findings", [
-    ("successful_login", 0), ("benign_mistake", 0),
-    ("below_threshold", 0), ("repeated_failures", 1)
+    ("successful_login", 0),
+    ("benign_mistake", 0),
+    ("below_threshold", 0),
+    ("repeated_failures", 1),
+    ("failures_then_success", 1)
 ])
 def test_web_capture_and_paired_cli(
     episode,
@@ -65,6 +68,32 @@ def test_web_capture_and_paired_cli(
         row for row in rows(access)
         if row["method"] == "POST" and row["path"] == "/login"
     ]
+    if episode == "failures_then_success":
+        assert len(submissions) == 6
+        assert label["verification_status"] == "verified"
+        assert label["initial_signed_in_account"] is None
+
+        assert [
+            item["signed_in_account"] for item in label["observations"]
+        ] == [None] * 5 + ["test_account"]
+
+        assert [
+            item["request_id"] for item in label["observations"]
+        ] == [row["request_id"] for row in submissions]
+
+        assert [row["outcome"] for row in rows(auth)] == [
+            "rejected"
+        ] * 5 + ["accepted"]
+
+        assert all(row["account"] == "test_account" for row in rows(auth))
+        elapsed = (
+            datetime.fromisoformat(submissions[-1]["timestamp"])
+            - datetime.fromisoformat(submissions[0]["timestamp"])
+        )
+        assert elapsed.total_seconds() <= 10, (
+            "Development burst exceeded ten seconds; preserve the capture."
+        )
+
     if episode == "repeated_failures":
         elapsed = (
             datetime.fromisoformat(submissions[-1]["timestamp"])

@@ -29,7 +29,7 @@ A reset between episodes preserves the current run ID but invalidates old sessio
 
 ## First controlled repeated-login cycle (M3)
 
-repeated_failures sends five wrong credentials to one fictional account, waiting 0.25 seconds after each preceding attempt before starting the next form request. below_threshold sends four. Actual event timestamps include processing overhead; the configured pause is not the measured POST-to-POST interval. Preserve actual timestamps.
+`repeated_failures` sends five wrong credentials to one fictional account, waiting 0.25 seconds after each preceding attempt before starting the next form request. `below_threshold` sends four. Actual event timestamps include processing overhead; the configured pause is not the measured POST-to-POST interval. Preserve actual timestamps.
 
 The deliberate development weakness is absence of rate limiting/account lockout. Do not remove CSRF, password hashing or session controls. The runner submits valid form tokens so rejected credentials reach normal authentication processing.
 
@@ -40,3 +40,20 @@ Use a fresh server/run for each control: ordinary development clients share a lo
 Only POST /login requests are eligible for an authentication match. Ordinary GET requests are not missing authentication evidence. Authentication rows for ineligible or unknown request keys are counted as orphan rows. Distinct account/outcome assertions for one eligible request are conflicting; duplicates remain unavailable, not confirmed evidence.
 
 Boundary tests use explicitly synthetic timestamp-controlled inputs. Live HTTP tests use real captured timestamps and fail if the machine takes too long for the intended ten-second burst. Do not alter captures or retune the rule just to force a passing result. These are engineering checks, not precision/recall estimates or formal RQ2 results.
+
+## Failures followed by success (development)
+
+`failures_then_success` submits five wrong passwords followed by a correct
+password for the same fictional account, with a configured 0.25-second
+pause between attempts. Use a fresh server/run. Preserve actual timing.
+
+For a six-submission burst within ten seconds, both replay modes produce
+one repeated-submission finding. Combined mode confirms a five-rejection
+window; access-only leaves authentication outcomes unknown. Six matching
+authentication events show five rejections then acceptance, while separate
+protected-page observations show five signed-out states then the account.
+
+The current detector does not explicitly flag success after failures.
+The successful outcome is established by observations, not HTTP status
+or the repeated-submission finding. It does not itself prove compromise.
+This dev-01 episode is not a reserved formal evaluation variant.
