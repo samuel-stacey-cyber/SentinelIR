@@ -1,4 +1,5 @@
 """Execute development activity and keep independent observations separate."""
+
 import argparse
 import json
 import math
@@ -35,7 +36,7 @@ def now() -> str:
 
 
 def run_episode(
-        name:str,
+        name: str,
         observer_key: str,
         runs_directory: Path = DEFAULT_RUNS,
         base_url: str = BASE_URL
@@ -50,8 +51,10 @@ def run_episode(
     Args:
         name (str): Development episode key in EPISODES.
         observer_key (str): Observer key matching the server configuration.
-        runs_directory (Path): Directory in which the server stores captured runs. Defaults to DEFAULT_RUNS.
-        base_url (str): HTTP IPv4 loopback origin of the development server. Defaults to BASE_URL.
+        runs_directory (Path): Directory in which the server stores
+            captured runs. Defaults to DEFAULT_RUNS.
+        base_url (str): HTTP IPv4 loopback origin of the development
+            server. Defaults to BASE_URL.
 
     Returns:
         Path: The evaluation labels file to which the completed episode was appended.
@@ -138,14 +141,16 @@ def run_episode(
 
     def activity(
             path,
-            data = None
+            data=None
     ) -> tuple[int, str]:
         """
         Send an activity request and record its unique request ID.
 
         Args:
             path (str): Local route to request, beginning with a slash.
-            data (dict[str, str] | None): Form fields; a non-None value makes the request a POST. Defaults to None.
+            data (dict[str, str] | None): Form fields;
+                a non-None value makes the request a POST.
+                Defaults to None.
 
         Returns:
             tuple[int, Mapping[str, str], str]: Status, response headers and page text.
@@ -157,7 +162,9 @@ def run_episode(
         bind_run(headers)
         request_id = checked_id(headers.get("X-Request-ID"), "request")
         if request_id in request_ids:
-            raise CaptureError("Duplicate request identifier in the episode.")
+            raise CaptureError(
+                "Duplicate request identifier in the episode."
+            )
 
         request_ids.append(request_id)
         return status, headers, page
@@ -181,18 +188,25 @@ def run_episode(
             "password": password
         })
         submission_id = request_ids[-1]
-        if (status == 302
+        if (
+            status == 302
             and expected_redirect(
                 headers.get("Location", ""),
                 "/account",
-                origin)
-            ):
+                origin
+            )
+        ):
             account_status, _, _ = activity("/account")
+
             if account_status != 200:
-                raise CaptureError("Redirected account page was unavailable.")
+                raise CaptureError(
+                    "Redirected account page was unavailable."
+                )
 
         elif status != 200:
-            raise CaptureError("Login submission returned an unexpected response.")
+            raise CaptureError(
+                "Login submission returned an unexpected response."
+            )
 
         observations.append({
             "request_id": submission_id,

@@ -1,18 +1,19 @@
 """Validates local transport and parses explicit page fields for development capture."""
+
+import re
 from html.parser import HTMLParser
 from urllib.parse import urlsplit
-import re
 
 
 class CaptureError(RuntimeError):
-    """The activity cannt be recorded as a verified development episode."""
+    """The activity cannot be recorded as a verified development episode."""
 
 
 def local_origin(
-        value:str
+        value: str
 ) -> str:
     """
-    Validates a HTTP IPv4 loopback origin without credentials or URL extras.
+    Validate an HTTP IPv4 loopback origin without credentials or URL extras.
 
     Args:
         value (str): Local server address to validate and normalise.
@@ -30,10 +31,16 @@ def local_origin(
     except ValueError as exc:
         raise CaptureError("Invalid local server address.") from exc
 
-    if (parsed.scheme != "http" or parsed.hostname != "127.0.0.1"
-        or parsed.username is not None or parsed.password is not None
-        or parsed.path not in ("", "/") or parsed.query or parsed.fragment
-        or not 1 <= port <= 655365):
+    if (
+        parsed.scheme != "http"
+        or parsed.hostname != "127.0.0.1"
+        or parsed.username is not None
+        or parsed.password is not None
+        or parsed.path not in ("", "/")
+        or parsed.query
+        or parsed.fragment
+        or not 1 <= port <= 65535
+    ):
         raise CaptureError("Use http://127.0.0.1:<port> only.")
 
     return f"http://127.0.0.1:{port}"
@@ -45,7 +52,7 @@ def expected_redirect(
         origin: str
 ) -> bool:
     """
-    Checks whether a redirect points to the expected local route.
+    Check whether a redirect points to the expected local route.
 
     Args:
         location (str): Redirect Location header value.
@@ -58,11 +65,10 @@ def expected_redirect(
     return location in (path, origin + path)
 
 
-
 class Fields(HTMLParser):
     def __init__(self):
         """
-        Initialises the HTML parser and its collected form and account fields.
+        Initialise the HTML parser and collected form/account fields.
 
         Returns:
             None
@@ -75,24 +81,31 @@ class Fields(HTMLParser):
             self,
             tag: str,
             attrs: list[tuple[str, str | None]]
-        ) -> None:
+    ) -> None:
         """
-        Collects CSRF values and explicitly identified account fields from HTML.
+        Collect CSRF values and explicitly identified account fields.
 
         Args:
-            tag (str): Name of the HTML start tag.
-            attrs (list[tuple[str, str | None]]): Attributes supplied by HTMLParser.
+            tag (str): HTML start-tag name.
+            attrs (list[tuple[str, str | None]]): Tag attributes.
 
         Returns:
             None
         """
         attrs = dict(attrs)
 
-        if tag == "input" and attrs.get("name") == "csrf_token":
-            self.tokens.append(attrs.get("value", ""))
+        if (
+            tag == "input"
+            and attrs.get("name") == "csrf_token"
+        ):
+            self.tokens.append(
+                attrs.get("value", "")
+            )
 
         if attrs.get("id") == "signed-in-account":
-            self.accounts.append(attrs.get("data-account", ""))
+            self.accounts.append(
+                attrs.get("data-account", "")
+            )
 
 
 def page_field(
@@ -100,7 +113,7 @@ def page_field(
         field: str
 ) -> str:
     """
-    Extracts exactly one non-empty field from the returned HTML.
+    Extract exactly one non-empty field from returned HTML.
 
     Args:
         page (str): HTML response to inspect.
@@ -108,13 +121,18 @@ def page_field(
 
     Returns:
         str: The decoded field value.
+
+    Raises:
+        CaptureError: If the selected field is absent, empty or ambiguous.
     """
     parser = Fields()
     parser.feed(page)
     values = getattr(parser, field)
 
     if len(values) != 1 or not values[0]:
-        raise CaptureError(f"Expected one non-empty {field} field in the page.")
+        raise CaptureError(
+            f"Expected one non-empty {field} field in the page."
+        )
 
     return values[0]
 
@@ -124,17 +142,30 @@ def checked_id(
         kind: str
 ) -> str:
     """
-    Validates a run or request identifier before using it in a capture.
+    Validate a run or request identifier before using it in a capture.
 
     Args:
         value (str | None): Identifier read from a response header.
         kind (str): Identifier category: run or request.
 
     Returns:
-        str: The validate identifier.
+        str: The validated identifier.
+
+    Raises:
+        CaptureError: If the identifier is missing or malformed.
     """
-    pattern = r"[0-9a-f]{32}" if kind == "run" else r"r[0-9]+"
-    if value is None or re.fullmatch(pattern, value) is None:
-        raise CaptureError(f"Missing or malformed {kind} identifier.")
+    pattern = (
+        r"[0-9a-f]{32}"
+        if kind == "run"
+        else r"r[0-9]+"
+    )
+
+    if (
+        value is None
+        or re.fullmatch(pattern, value) is None
+    ):
+        raise CaptureError(
+            f"Missing or malformed {kind} identifier."
+        )
 
     return value

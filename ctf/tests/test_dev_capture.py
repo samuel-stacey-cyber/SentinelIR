@@ -3,6 +3,7 @@ from pathlib import Path
 
 from ctf.dev_capture import capture
 
+
 def read_rows(
         path: Path
 ) -> list[dict[str, object]]:
@@ -17,6 +18,7 @@ def read_rows(
     """
 
     return [json.loads(line) for line in path.read_text().splitlines()]
+
 
 def test_two_episode_capture(
         tmp_path: Path
