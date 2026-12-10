@@ -1,10 +1,6 @@
 [flake8]
-max-line-length = 100
 exclude =
     .git,
-    .venv,
-    venv,
     __pycache__,
-    .pytest_cache,
-    build,
-    dist
+    .venv,
+    *.md

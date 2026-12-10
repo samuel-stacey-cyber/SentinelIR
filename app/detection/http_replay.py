@@ -26,7 +26,8 @@ def read_records(
         list[dict]: Validated records in their original file order.
 
     Raises:
-        ValueError: If a record is not an object with exactly the permitted keys.
+        ValueError: If a record is not
+            an object with exactly the permitted keys.
     """
     records = []
 
