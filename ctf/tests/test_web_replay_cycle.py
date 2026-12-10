@@ -135,8 +135,23 @@ def test_web_capture_and_paired_cli(
         if expected_findings:
             finding, = report["findings"]
 
-            assert finding["five_failures_confirmed"] is (True if combined else None)
-            assert finding["request_ids"] == [row["request_id"] for row in submissions]
+            assert finding["five_failures_confirmed"] is (
+                True if combined else None
+            )
+            assert finding["request_ids"] == [
+                row["request_id"] for row in submissions
+            ]
+            success_confirmed = (
+                combined and episode == "failures_then_success"
+            )
+            assert finding["success_after_failures_confirmed"] is (
+                True if success_confirmed else None
+            )
+            assert finding["success_request_id"] == (
+                submissions[-1]["request_id"]
+                if success_confirmed
+                else None
+            )
 
     assert access.read_bytes() == before
     assert not (isolated / "labels.jsonl").exists()
@@ -190,6 +205,107 @@ def test_ambiguous_auth_does_not_confirm_failure(
     finding, = result["findings"]
     assert finding["five_failures_confirmed"] is None
     assert result["match_counts"][fault] == 1
+
+
+@pytest.mark.parametrize("fault", ["missing", "duplicate", "conflicting"])
+def test_ambiguous_success_auth_does_not_confirm_success(
+    fault,
+    server_url,
+    tmp_path
+):
+    """
+    Checks that ambiguous evidence for the accepted request cannot confirm success.
+
+    Args:
+        fault (str): Authentication evidence fault applied to the accepted request.
+        server_url (str): Origin supplied by the running local-server fixture.
+        tmp_path (Path): Temporary directory supplied by pytest.
+
+    Returns:
+        None: Assertions retain confirmed failures but withhold success confirmation.
+    """
+    labels = run_episode(
+        "failures_then_success",
+        "test-observer",
+        tmp_path / "runs",
+        server_url
+    )
+    original = labels.parent.parent / "inputs"
+    inputs = tmp_path / "mutated-success-inputs"
+
+    shutil.copytree(original, inputs)
+    auth = rows(inputs / "auth.jsonl")
+    success = auth[-1]
+
+    assert success["outcome"] == "accepted"
+
+    if fault == "missing":
+        auth.pop()
+    elif fault == "duplicate":
+        auth.append(dict(success))
+    else:
+        auth.append({
+            **success,
+            "outcome": "rejected"
+        })
+
+    (inputs / "auth.jsonl").write_text(
+        "".join(json.dumps(row) + "\n" for row in auth)
+    )
+
+    result = replay(
+        inputs / "access.jsonl",
+        inputs / "auth.jsonl"
+    )
+    finding, = result["findings"]
+
+    assert finding["five_failures_confirmed"] is True
+    assert finding["success_after_failures_confirmed"] is None
+    assert finding["success_request_id"] is None
+    assert result["match_counts"][fault] == 1
+
+
+def test_success_after_failures_requires_same_account(
+        server_url,
+        tmp_path
+) -> None:
+    """
+    Check that an accepted login for another account does not qualify the finding.
+
+    Args:
+        server_url (str): Origin supplied by the running local-server fixture.
+        tmp_path (Path): Temporary directory supplied by pytest.
+
+    Returns:
+        None: Assertions require account continuity for success confirmation.
+    """
+    labels = run_episode(
+        "failures_then_success",
+        "test-observer",
+        tmp_path / "runs",
+        server_url
+    )
+    original = labels.parent.parent / "inputs"
+    inputs = tmp_path / "different-account-inputs"
+
+    shutil.copytree(original, inputs)
+    auth = rows(inputs / "auth.jsonl")
+    auth[-1]["account"] = "alex_demo"
+
+    (inputs / "auth.jsonl").write_text(
+        "".join(json.dumps(row) + "\n" for row in auth)
+    )
+
+    result = replay(
+        inputs / "access.jsonl",
+        inputs / "auth.jsonl"
+    )
+    finding, = result["findings"]
+
+    assert result["match_counts"]["matched"] == 6
+    assert finding["five_failures_confirmed"] is True
+    assert finding["success_after_failures_confirmed"] is None
+    assert finding["success_request_id"] is None
 
 
 @pytest.mark.parametrize("seconds, count, expected", [

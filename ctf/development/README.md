@@ -43,17 +43,10 @@ Boundary tests use explicitly synthetic timestamp-controlled inputs. Live HTTP t
 
 ## Failures followed by success (development)
 
-`failures_then_success` submits five wrong passwords followed by a correct
-password for the same fictional account, with a configured 0.25-second
-pause between attempts. Use a fresh server/run. Preserve actual timing.
+`failures_then_success` submits five wrong passwords followed by a correct password for the same fictional account, with a configured 0.25-second pause between attempts. Use a fresh server/run. Preserve actual timing.
 
-For a six-submission burst within ten seconds, both replay modes produce
-one repeated-submission finding. Combined mode confirms a five-rejection
-window; access-only leaves authentication outcomes unknown. Six matching
-authentication events show five rejections then acceptance, while separate
-protected-page observations show five signed-out states then the account.
+For a six-submission burst within ten seconds, both replay modes produce one repeated-submission finding. Combined mode confirms a five-rejection window; access-only leaves authentication outcomes unknown. Six matching authentication events show five rejections then acceptance, while separate protected-page observations show five signed-out states then the account.
 
-The current detector does not explicitly flag success after failures.
-The successful outcome is established by observations, not HTTP status
-or the repeated-submission finding. It does not itself prove compromise.
-This dev-01 episode is not a reserved formal evaluation variant.
+Combined replay now keeps the existing repeated-submission finding and may additionally set `success_after_failures_confirmed=true` with the accepted request ID. This requires a uniquely matched five-rejection window followed, within the existing ten-second development window, by a uniquely matched accepted authentication event for the same fictional account. Access-only replay leaves these authentication conclusions unavailable.
+
+This confirms only the observed authentication sequence. It does not establish malicious intent or account compromise. The separate protected-page observations continue to verify the development episode outcome independently of SentinelIR output. This `dev-01` episode is development material, not a reserved formal evaluation variant.

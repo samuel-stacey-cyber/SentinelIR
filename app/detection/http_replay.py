@@ -46,7 +46,7 @@ def replay(
         auth_path: Path | None = None
 ) -> dict:
     """
-    Finds repeated login submissions and qualify them using available auth evidence.
+    Finds bounded repeated login submissions and enriches them with authentication evidence.
 
     Args:
         access_path (Path): Saved sanitised access stream.
@@ -56,8 +56,8 @@ def replay(
     Returns:
         dict: Replay mode, matching counts and evidence-supported findings.
     """
-
     outcomes = defaultdict(list)
+
     if auth_path is not None:
         for row in read_records(auth_path, AUTH):
             key = (row["run_id"], row["request_id"])
@@ -70,6 +70,7 @@ def replay(
     groups = defaultdict(list)
     seen = set()
     login_keys = set()
+
     for row in read_records(access_path, ACCESS):
         key = (row["run_id"], row["request_id"])
 
@@ -77,6 +78,7 @@ def replay(
             raise ValueError(f"Duplicate access request: {key}")
 
         seen.add(key)
+
         if row["method"] == "POST" and row["path"] == "/login":
             login_keys.add(key)
             time = datetime.fromisoformat(row["timestamp"])
@@ -84,9 +86,15 @@ def replay(
             if time.utcoffset() is None:
                 raise ValueError("Expected a timestamp with a UTC offset")
 
-            groups[row["run_id"], row["source"]].append((time, row["request_id"]))
+            groups[row["run_id"], row["source"]].append((
+                time,
+                row["request_id"]
+            ))
 
-    counts = dict.fromkeys(("matched", "missing", "duplicate", "conflicting"), 0)
+    counts = dict.fromkeys(
+        ("matched", "missing", "duplicate", "conflicting"),
+        0
+    )
     confirmed = {}
 
     if auth_path is not None:
@@ -103,14 +111,21 @@ def replay(
                 category = "conflicting"
             else:
                 category = "matched"
-                confirmed[key] = matches[0][2]
+                confirmed[key] = (
+                    matches[0][1],
+                    matches[0][2]
+                )
+
             counts[category] += 1
 
         counts["orphan_rows"] = sum(
-            len(rows) for key, rows in outcomes.items() if key not in login_keys
+            len(rows)
+            for key, rows in outcomes.items()
+            if key not in login_keys
         )
 
     findings = []
+
     for (run_id, source), requests in sorted(groups.items()):
         requests.sort()
         previous_end = -1
@@ -121,7 +136,10 @@ def replay(
             if requests[end][0] - requests[start][0] > WINDOW:
                 continue
 
-            ids = [request_id for _, request_id in requests[start:end + 1]]
+            ids = [
+                request_id
+                for _, request_id in requests[start:end + 1]
+            ]
 
             if start > previous_end:
                 finding = {
@@ -130,17 +148,59 @@ def replay(
                     "signal": "repeated_login_submissions",
                     "request_ids": ids,
                     "five_failures_confirmed": None,
+                    "success_after_failures_confirmed": None,
+                    "success_request_id": None,
                 }
                 findings.append(finding)
             else:
                 finding["request_ids"].extend(
-                    request_id for _, request_id in requests[previous_end + 1:end + 1]
+                    request_id
+                    for _, request_id in requests[previous_end + 1:end + 1]
                 )
-            if auth_path is not None and all(
-                confirmed.get((run_id, request_id)) == "rejected"
-                for request_id in ids
-            ):
-                finding["five_failures_confirmed"] = True
+
+            if auth_path is not None:
+                rejection_evidence = [
+                    confirmed.get((run_id, request_id))
+                    for request_id in ids
+                ]
+
+                if all(
+                    evidence is not None
+                    and evidence[1] == "rejected"
+                    for evidence in rejection_evidence
+                ):
+                    finding["five_failures_confirmed"] = True
+
+                    rejected_account = {
+                        evidence[0]
+                        for evidence in rejection_evidence
+                        if evidence is not None
+                    }
+
+                    if len(rejected_account) == 1:
+                        rejected_account = next(iter(rejected_account))
+
+                        for later_time, later_request_id in requests[end + 1:]:
+                            if later_time - requests[start][0] > WINDOW:
+                                break
+
+                            later_evidence = confirmed.get((
+                                run_id,
+                                later_request_id
+                            ))
+
+                            if (
+                                later_evidence is not None
+                                and later_evidence[0] == rejected_account
+                                and later_evidence[1] == "accepted"
+                            ):
+                                finding[
+                                    "success_after_failures_confirmed"
+                                ] = True
+                                finding["success_request_id"] = (
+                                    later_request_id
+                                )
+                                break
 
             previous_end = end
 
