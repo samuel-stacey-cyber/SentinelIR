@@ -40,3 +40,23 @@ Use a fresh server/run for each control: ordinary development clients share a lo
 Only POST /login requests are eligible for an authentication match. Ordinary GET requests are not missing authentication evidence. Authentication rows for ineligible or unknown request keys are counted as orphan rows. Distinct account/outcome assertions for one eligible request are conflicting; duplicates remain unavailable, not confirmed evidence.
 
 Boundary tests use explicitly synthetic timestamp-controlled inputs. Live HTTP tests use real captured timestamps and fail if the machine takes too long for the intended ten-second burst. Do not alter captures or retune the rule just to force a passing result. These are engineering checks, not precision/recall estimates or formal RQ2 results.
+
+## Failures followed by success (development)
+
+`failures_then_success` submits five wrong passwords followed by a correct password for the same fictional account, with a configured 0.25-second pause between attempts.
+
+For a six-submission burst inside the existing ten-second development window, both replay modes retain one repeated-submission finding. Access-only replay cannot establish authentication outcomes. Combined replay confirms a five-rejection window and may additionally set `success_after_failures_confirmed=true` with the accepted request ID when the later uniquely matched accepted authentication event belongs to the same fictional account.
+
+Separate protected-page observations show five signed-out states followed by the fictional account being signed in. These observations remain independent of detector output.
+
+This confirms the observed authentication sequence only. It does not establish malicious intent or account compromise. `dev-01` is development material and is not a reserved formal evaluation variant.
+
+## Standard multi-account guessing (development)
+
+`multi_account_guessing` submits five rejected logins from one development source against five distinct seeded fictional accounts inside the existing ten-second development window.
+
+Access-only replay can establish only the repeated `/login` submission pattern because the sanitised access stream does not contain submitted account identity or authentication outcome.
+
+Combined replay may additionally set `five_failures_confirmed=true` and `multi_account_rejections_confirmed=true`, with `targeted_accounts` listing the five fictional accounts, only when every qualifying request has one uniquely matched rejected authentication event and all five matched accounts are distinct.
+
+This confirms the observed pattern of rejected authentication attempts across multiple fictional accounts. It does not by itself establish malicious intent, password spraying, successful compromise or a particular attacker technique. Independent protected-page observations remain separate from detector inputs. `dev-01` is development material and is not a reserved formal evaluation variant.

@@ -1,8 +1,10 @@
 """Append sanitised events for one application run."""
+
 import json
 from pathlib import Path
 from threading import Lock
 from uuid import uuid4
+
 
 class EventLog:
     """Holds one run's identifiers and appends its events."""

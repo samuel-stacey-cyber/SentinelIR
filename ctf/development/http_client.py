@@ -38,11 +38,14 @@ def send(
     Args:
         opener (OpenerDirector): HTTP client holding cookies and redirect behaviour.
         url (str): HTTP address under inspection.
-        data (dict[str, str] | None): Form fields; a non-None value makes the request a POST. Defaults to None.
-        headers (dict[str, str] | None): Optional extra headers for the request. Defaults to None.
+        data (dict[str, str] | None): Optional form fields. A non-None
+            value makes the request a POST. Defaults to None.
+        headers (dict[str, str] | None): Optional extra request headers.
+            Defaults to None.
 
     Returns:
-        tuple[int, Mapping[str, str], str]: Status code, response headers and decoded page text.
+        tuple[int, Mapping[str, str], str]: Status code, response headers
+            and decoded page text.
 
     Raises:
         CaptureError: If the local server cannot be reached.

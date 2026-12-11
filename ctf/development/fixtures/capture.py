@@ -7,6 +7,7 @@ from uuid import uuid4
 
 from ctf.development.fixtures.login import check_login
 
+
 @dataclass
 class Session:
     account: str | None = None
@@ -28,11 +29,12 @@ def submit_login(
     Returns:
         tuple[int, str]: HTTP status code followed by the login outcome ("accepted" or "rejected").
     """
-
     if check_login(username, password):
         session.account = username
         return 200, "accepted"
+
     return 200, "rejected"
+
 
 def capture(
         output: Path

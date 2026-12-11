@@ -1,6 +1,9 @@
 """Check session validity against the database reset epoch."""
+
 from flask import session
+
 from ctf.storage.database import get_session_epoch
+
 
 def is_signed_in() -> bool:
     """

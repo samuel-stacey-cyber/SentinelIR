@@ -80,17 +80,20 @@ def test_faults_abort_without_success_labels(
     def broken(
             opener,
             url,
-            data = None,
-            headers = None
+            data=None,
+            headers=None
     ):
         """
         Inject the selected transport or reset fault into otherwise real HTTP responses.
 
         Args:
-            opener (OpenerDirector): HTTP client holding cookies and redirect behaviour.
+            opener (OpenerDirector): HTTP client holding cookies and
+                redirect behaviour.
             url (str): HTTP address under inspection.
-            data (dict[str, str] | None): Form fields; a non-None value makes the request a POST. Defaults to None.
-            headers (dict[str, str] | None): Optional request headers used to recognise observer probes. Defaults to None.
+            data (dict[str, str] | None): Optional form fields.
+                Defaults to None.
+            headers (dict[str, str] | None): Optional request headers.
+                Defaults to None.
 
         Returns:
             tuple[int, Mapping[str, str], str]: The modified response used by the test.
@@ -138,7 +141,11 @@ def test_faults_abort_without_success_labels(
             tmp_path / "runs",
             server_url
         )
-    assert not list((tmp_path / "runs").glob("*/evaluation/labels.jsonl"))
+    assert not list(
+        (tmp_path / "runs").glob(
+            "*/evaluation/labels.jsonl"
+        )
+    )
 
 
 def test_reset_between_episodes_keeps_run_but_changes_sessions(

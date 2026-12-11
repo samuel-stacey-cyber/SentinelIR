@@ -15,6 +15,8 @@ FICTIONAL_ACCOUNTS = (
     ("test_account", "fixture_password"),
     ("alex_demo", "demo_password_1"),
     ("sam_demo", "demo_password_2"),
+    ("casey_demo", "demo_password_3"),
+    ("jordan_demo", "demo_password_4"),
 )
 
 

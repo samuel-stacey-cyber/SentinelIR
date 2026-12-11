@@ -1,8 +1,10 @@
 """Regression checks for the modular CTF and database command entry points."""
 from pathlib import Path
 
-from ctf.storage.database import get_db
+from ctf.storage.database import FICTIONAL_ACCOUNTS, get_db
 from ctf.development.runner import DEFAULT_RUNS
+from ctf import dev_capture, login, runner, scenario_fixture
+from ctf.development.fixtures import capture, scenarios
 
 
 def test_cli_init_and_reset_without_outer_app_context(app):
@@ -11,23 +13,38 @@ def test_cli_init_and_reset_without_outer_app_context(app):
         result = runner.invoke(args=[command])
         assert result.exit_code == 0, result.output
     with app.app_context():
-        assert get_db().execute("SELECT COUNT(*) FROM accounts").fetchone()[0] == 3
+        assert (
+            get_db()
+            .execute("SELECT COUNT(*) FROM accounts")
+            .fetchone()[0]
+            == len(FICTIONAL_ACCOUNTS)
+        )
     client = app.test_client()
     client.get("/login")
     with client.session_transaction() as session:
         token = session["csrf_token"]
-    client.post("/login", data={"username": "test_account", "password": "fixture_password", "csrf_token": token})
+    client.post(
+        "/login",
+        data={
+            "username": "test_account",
+            "password": "fixture_password",
+            "csrf_token": token,
+        },
+    )
     assert client.get("/account").status_code == 200
     result = runner.invoke(args=["reset-db"])
     assert result.exit_code == 0, result.output
     assert client.get("/account").status_code == 302
     with app.app_context():
-        assert get_db().execute("SELECT COUNT(*) FROM accounts").fetchone()[0] == 3
+        assert (
+            get_db()
+            .execute("SELECT COUNT(*) FROM accounts")
+            .fetchone()[0]
+            == len(FICTIONAL_ACCOUNTS)
+        )
 
 
 def test_compatibility_exports_and_runtime_path():
-    from ctf import dev_capture, login, runner, scenario_fixture
-    from ctf.development.fixtures import capture, scenarios
     assert dev_capture.capture is capture.capture
     assert dev_capture.Session is capture.Session
     assert scenario_fixture.capture_variant is scenarios.capture_variant
