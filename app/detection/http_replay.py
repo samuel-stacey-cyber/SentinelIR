@@ -3,6 +3,8 @@ from collections import defaultdict
 from datetime import datetime, timedelta
 from pathlib import Path
 
+from ctf.evaluation.decision import decide_candidate
+
 
 COMMON = {"run_id", "request_id", "timestamp"}
 ACCESS = COMMON | {"source", "method", "path", "status"}
@@ -44,9 +46,36 @@ def read_records(
     return records
 
 
+def _decision_fields(
+        state: str | None
+) -> dict:
+    """
+    Describe the five-rejection claim for one grouped candidate.
+
+    Args:
+        state (str | None): Combined evidence state or None for access-only.
+
+    Returns:
+        dict: The decision and reason for any fallback.
+    """
+    mode = "access_only" if state is None else "combined"
+    decision = decide_candidate(mode, state)
+    return {
+        "claim": "five_rejections_in_window",
+        "evidence_state": decision.evidence_state,
+        "counted_alerts": decision.counted_alerts,
+        "fallback": decision.fallback,
+        "fallback_reason": (
+            "missing_or_ambiguous_auth" if decision.fallback else None
+        ),
+    }
+
+
 def replay(
         access_path: Path,
-        auth_path: Path | None = None
+        auth_path: Path | None = None,
+        *,
+        include_decisions: bool = False
 ) -> dict:
     """
     Find bounded repeated login submissions and enrich them with auth evidence.
@@ -55,6 +84,7 @@ def replay(
         access_path (Path): Saved sanitised access stream.
         auth_path (Path | None): Additional authentication stream for
             combined replay. Defaults to None.
+        include_decisions (bool): Add a counted decision per finding.
 
     Returns:
         dict: Replay mode, matching counts and evidence-supported findings.
@@ -160,6 +190,7 @@ def replay(
                     "targeted_accounts": None,
                 }
                 findings.append(finding)
+                evidence_state = "contradicted"
             else:
                 finding["request_ids"].extend(
                     request_id
@@ -173,11 +204,18 @@ def replay(
                     for request_id in ids
                 ]
 
+                if (
+                    evidence_state != "confirmed"
+                    and None in rejection_evidence
+                ):
+                    evidence_state = "unavailable"
+
                 if all(
                     evidence is not None
                     and evidence[1] == "rejected"
                     for evidence in rejection_evidence
                 ):
+                    evidence_state = "confirmed"
                     finding["five_failures_confirmed"] = True
 
                     rejected_accounts = {
@@ -217,6 +255,10 @@ def replay(
                                     "success_request_id"
                                 ] = later_request_id
                                 break
+
+            if include_decisions:
+                state = evidence_state if auth_path is not None else None
+                finding["decision"] = _decision_fields(state)
 
             previous_end = end
 
