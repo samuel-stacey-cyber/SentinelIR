@@ -11,6 +11,51 @@ from datetime import datetime, timedelta, timezone
 import pytest
 from app.detection.http_replay import replay
 from ctf.development.runner import run_episode
+from ctf.evaluation.matching import match_episodes
+
+
+def capture_pair(
+    episode,
+    server_url,
+    tmp_path
+):
+    """
+    Capture one isolated development case and replay both modes.
+
+    Args:
+        episode (str): Development scenario name.
+        server_url (str): Temporary local Flask server.
+        tmp_path (Path): Unique directory for this test case.
+
+    Returns:
+        tuple: Independent label, access path, baseline and combined reports.
+    """
+    labels = run_episode(
+        episode,
+        "test-observer",
+        tmp_path / "runs",
+        server_url
+    )
+    folder = tmp_path / "replay-inputs"
+    shutil.copytree(labels.parent.parent / "inputs", folder)
+    access = folder / "access.jsonl"
+    auth = folder / "auth.jsonl"
+    saved = access.read_bytes()
+    baseline = replay(
+        access,
+        include_decisions=True
+    )
+    assert access.read_bytes() == saved
+    combined = replay(
+        access,
+        auth,
+        include_decisions=True
+    )
+    assert access.read_bytes() == saved
+    label, = rows(labels)
+    assert label["scenario"] == episode
+    assert label["verification_status"] == "verified"
+    return label, access, baseline, combined
 
 
 def rows(
@@ -580,3 +625,112 @@ def test_multi_account_confirmation_requires_unambiguous_auth(
     assert finding["multi_account_rejections_confirmed"] is None
     assert finding["targeted_accounts"] is None
     assert result["match_counts"][fault] == 1
+
+
+@pytest.mark.parametrize("episode,last_account,state,count", [
+    ("benign_burst", "test_account", "contradicted", 0),
+    ("forgotten_credential", None, "confirmed", 1),
+])
+def test_benign_controls(
+    episode,
+    last_account,
+    state,
+    count,
+    server_url,
+    tmp_path
+):
+    """
+    Compare two legitimate development cases against protected-page observations.
+
+    Args:
+        episode (str): Local development case.
+        last_account (str | None): Expected final signed-in identity.
+        state (str): Expected combined evidence state.
+        count (int): Expected combined alert count.
+        server_url (str): Isolated server URL supplied by pytest.
+        tmp_path (Path): Fresh test directory.
+
+    Returns:
+        None: Assertions check independent observations and paired decisions.
+    """
+    label, _, baseline, combined = capture_pair(
+        episode,
+        server_url,
+        tmp_path
+    )
+    assert label["scenario"] == episode
+    assert label["actor"] == "legitimate_user"
+    assert label["verification_status"] == "verified"
+    assert label["initial_signed_in_account"] is None
+    observations = label["observations"]
+    assert [o["signed_in_account"] for o in observations] == (
+        [None] * 4 + [last_account]
+    )
+    ids = [o["request_id"] for o in observations]
+    assert len(set(ids)) == 5
+    for report in (baseline, combined):
+        finding, = report["findings"]
+        assert finding["run_id"] == label["run_id"]
+        assert set(finding["request_ids"]) == set(ids)
+    assert baseline["findings"][0]["decision"]["counted_alerts"] == 1
+    decision = combined["findings"][0]["decision"]
+    assert combined["match_counts"]["matched"] == 5
+    assert decision["evidence_state"] == state
+    assert decision["counted_alerts"] == count
+    assert decision["fallback"] is False
+    key = (
+        label["run_id"],
+        label["episode_id"]
+    )
+    assert match_episodes(
+        baseline,
+        [label]
+    )["episodes"][key] == "FP"
+    expected = "FP" if count else "TN"
+    assert match_episodes(
+        combined,
+        [label]
+    )["episodes"][key] == expected
+
+
+def test_shared_kiosk(
+    server_url,
+    tmp_path
+):
+    """
+    Verify distinct reader sessions behind one shared source alias.
+
+    Args:
+        server_url (str): Local server fixture.
+        tmp_path (Path): Isolated capture directory.
+
+    Returns:
+        None: Checks identity isolation, paired alerts and matched outcomes.
+    """
+    label, access, baseline, combined = capture_pair(
+        "shared_kiosk", server_url, tmp_path
+    )
+    reports = (baseline, combined)
+    observations = label["observations"]
+    assert label["actor"] == "legitimate_user"
+    assert label["verification_status"] == "verified"
+    assert [o["session_index"] for o in observations] == list(range(5))
+    assert all(o["initial_signed_in_account"] is None for o in observations)
+    assert [o["signed_in_account"] for o in observations] == [
+        "test_account", "alex_demo", "sam_demo", "casey_demo", "jordan_demo"
+    ]
+    submissions = [r for r in rows(access) if r["method"] == "POST"]
+    assert len(submissions) == 5
+    assert len({r["source"] for r in submissions}) == 1
+    ids = {o["request_id"] for o in observations}
+    assert ids == {r["request_id"] for r in submissions}
+    assert reports[1]["match_counts"]["matched"] == 5
+    for report, state, count in zip(reports, ("access_only", "contradicted"), (1, 0)):
+        finding, = report["findings"]
+        assert set(finding["request_ids"]) == ids
+        assert finding["run_id"] == label["run_id"]
+        assert finding["decision"]["evidence_state"] == state
+        assert finding["decision"]["counted_alerts"] == count
+        result = match_episodes(report, [label])
+        key = (label["run_id"], label["episode_id"])
+        assert result["episodes"][key] == ("FP" if count else "TN")

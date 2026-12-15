@@ -71,11 +71,22 @@ def run_episode(
     if not math.isfinite(gap) or gap < 0:
         raise CaptureError("Episode gap must be finite and non-negative.")
 
-    opener = build_opener(
-        ProxyHandler({}),
-        HTTPCookieProcessor(CookieJar()),
-        NoRedirect()
-    )
+    def fresh_client():
+        """
+        Creates a local client with independent session cookies.
+
+        Returns:
+            OpenerDirector: Client with a new cookie jar.
+        """
+        return build_opener(
+            ProxyHandler({}),
+            HTTPCookieProcessor(CookieJar()),
+            NoRedirect()
+        )
+
+    opener = fresh_client()
+    kiosk = episode.get("fresh_sessions", False)
+    clients = []
     request_ids, observations = [], []
     started, run_id, epoch = now(), None, None
 
@@ -174,6 +185,15 @@ def run_episode(
         raise CaptureError("A fresh episode must start signed out.")
 
     for index, (account, password) in enumerate(episode["attempts"]):
+        if kiosk:
+            if index:
+                opener = fresh_client()
+                if observe() is not None:
+                    raise CaptureError(
+                        "New kiosk session inherited an identity."
+                        )
+            clients.append((opener, account))
+
         if index and gap:
             sleep(gap)
 
@@ -214,6 +234,20 @@ def run_episode(
             "attempted_account": account,
             "signed_in_account": observe()
         })
+
+        if kiosk:
+            if observations[-1]["signed_in_account"] != account:
+                raise CaptureError(
+                    "Unexpected kiosk identity."
+                )
+            observations[-1]["session_index"] = index
+            observations[-1]["initial_signed_in_account"] = None
+
+    for opener, expected_account in clients:
+        if observe() != expected_account:
+            raise CaptureError(
+                "Kiosk identity changed across sessions."
+            )
 
     run_directory = Path(runs_directory) / run_id
 

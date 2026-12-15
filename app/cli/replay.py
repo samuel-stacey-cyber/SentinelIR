@@ -16,7 +16,10 @@ def main() -> None:
     parser = argparse.ArgumentParser(description="Replay saved CTF login activity.")
     parser.add_argument("--access", required=True, type=Path)
     parser.add_argument("--auth", type=Path)
-    parser.add_argument("--decisions", action="store_true", help="Include the counted decision for each candidate.",
+    parser.add_argument(
+        "--decisions",
+        action="store_true",
+        help="Include the counted decision for each candidate.",
     )
     args = parser.parse_args()
 

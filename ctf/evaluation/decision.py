@@ -18,7 +18,6 @@ class AlertDecision:
     fallback: bool
 
 
-
 ACCESS_ONLY_DECISION = AlertDecision(
     counted_alerts=1,
     evidence_state="access_only",
