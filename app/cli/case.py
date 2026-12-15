@@ -44,7 +44,7 @@ def evidence(
         state,
         decision["fallback"]
     )
-    if not key in descriptions:
+    if key not in descriptions:
         raise ValueError(
             "Inconsistent evidence state"
         )

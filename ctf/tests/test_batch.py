@@ -4,6 +4,59 @@ import json
 import pytest
 
 from ctf.evaluation.batch import load_runs
+from ctf.evaluation.paired import score_window
+
+
+def test_windows(
+    tmp_path
+):
+    """
+    Check pooled ratios with one longer positive and one benign contradiction.
+
+    Args:
+        tmp_path (Path): Temporary directory supplied by pytest.
+
+    Returns:
+        None: Assertions check pooled scores and paired outcomes at both windows.
+    """
+    sample(tmp_path)
+    sample(tmp_path, "two", end=10, scenario="benign_burst")
+    runs = load_runs(tmp_path, manifest(tmp_path, "one", "two"))
+    short = score_window(runs, 10)
+    long = score_window(runs, 20)
+    assert short["eligible"] == long["eligible"] == 2
+    assert short["pooled"]["access_only"]["FP"] == 1
+    assert short["pooled"]["combined"]["precision"] is None
+    assert short["pooled"]["combined"]["FN"] == 1
+    assert long["pooled"]["access_only"]["precision"] == 0.5
+    assert long["pooled"]["combined"]["precision"] == 1
+    assert long["pooled"]["combined"]["recall"] == 1
+    assert long["paired"]["benign"]["combined_only_correct"] == 1
+
+
+def test_fallbacks(
+    tmp_path
+):
+    """
+    Keep the raw diagnostic when one fallback episode is excluded.
+
+    Args:
+        tmp_path (Path): Temporary directory supplied by pytest.
+
+    Returns:
+        None: Assertions distinguish raw fallback counts from eligible episodes.
+    """
+    sample(tmp_path, missing=True)
+    path = sample(tmp_path, "two", missing=True)
+    label = json.loads(path.read_text())
+    label["verification_status"] = "unverified"
+    path.write_text(json.dumps(label))
+    runs = load_runs(tmp_path, manifest(tmp_path, "one", "two"))
+    result = score_window(runs, 20)
+    assert result["issues"]["combined"]["fallbacks"] == 2
+    assert result["eligible_fallback_episodes"] == 1
+    assert result["eligible"] == 1
+    assert result["excluded"][0]["reasons"] == ["unverified"]
 
 
 def sample(
@@ -35,20 +88,42 @@ def sample(
     labels = folder / "evaluation/labels.jsonl"
     labels.parent.mkdir()
     actor = "legitimate_user" if scenario == "benign_burst" else "simulated_attacker"
-    label = dict(run_id=name, episode_id="e", scenario=scenario, actor=actor,
-                 verification_status="verified", request_ids=list("01234"))
+    label = dict(
+        run_id=name,
+        episode_id="e",
+        scenario=scenario,
+        actor=actor,
+        verification_status="verified",
+        request_ids=list("01234")
+    )
     labels.write_text(json.dumps(label) + "\n", encoding="utf-8")
     with (inputs / "access.jsonl").open("x") as web, (inputs / "auth.jsonl").open("x") as auth:
         for i, second in enumerate((0, 2, 4, 6, end)):
-            base = dict(run_id=name, request_id=str(i),
-                        timestamp=f"2026-12-15T09:00:{second:02d}+00:00")
-            print(json.dumps(dict(base, source="desk", method="POST",
-                                  path="/login", status=200)), file=web)
+            base = dict(
+                run_id=name,
+                request_id=str(i),
+                timestamp=f"2026-12-15T09:00:{second:02d}+00:00"
+            )
+            print(json.dumps(dict(
+                        base,
+                        source="desk",
+                        method="POST",
+                        path="/login",
+                        status=200
+                    )
+                ), file=web
+            )
             if missing and i == 4:
                 continue
             accepted = i == 4 and actor == "legitimate_user"
-            print(json.dumps(dict(base, account="reader", event="login",
-                                  outcome="accepted" if accepted else "rejected")), file=auth)
+            print(json.dumps(dict(
+                        base,
+                        account="reader",
+                        event="login",
+                        outcome="accepted" if accepted else "rejected"
+                    )
+                ), file=auth
+            )
     return labels
 
 
