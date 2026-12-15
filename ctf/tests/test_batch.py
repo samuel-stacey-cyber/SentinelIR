@@ -1,10 +1,53 @@
 """Offline development rehearsal with fictional records."""
 import json
+import subprocess
+import sys
 
 import pytest
 
 from ctf.evaluation.batch import load_runs
 from ctf.evaluation.paired import score_window
+
+
+def test_cli(
+    tmp_path
+):
+    """
+    Require identical output and a clean rejection of a formal selection.
+
+    Args:
+        tmp_path (Path): Temporary directory supplied by pytest.
+
+    Returns:
+        None: Assertions check repeatable output and rejection of formal inputs.
+    """
+    sample(tmp_path)
+    path = manifest(tmp_path, "one")
+    cmd = [
+        sys.executable,
+        "-m",
+        "ctf.evaluation.rehearse",
+        str(tmp_path),
+        str(path)
+    ]
+    first = subprocess.check_output(cmd)
+    assert first == subprocess.check_output(cmd)
+    result = json.loads(first)
+    assert len(result["sha256"]) == 4
+    assert [
+        row["window_seconds"]
+        for row in result["windows"]
+    ] == [10, 20]
+    assert b"reader" not in first
+    assert str(tmp_path).encode() not in first
+    path.write_text(json.dumps(dict(
+        partition="formal",
+        runs=["one"]))
+    )
+    failed = subprocess.run(cmd, capture_output=True)
+    assert failed.returncode == 2
+    assert not failed.stdout
+    assert b"development partition" in failed.stderr
 
 
 def test_windows(
