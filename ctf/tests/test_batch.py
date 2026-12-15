@@ -7,6 +7,7 @@ import pytest
 
 from ctf.evaluation.batch import load_runs
 from ctf.evaluation.paired import score_window
+from ctf.evaluation.rehearse import window_changes
 
 
 def test_cli(
@@ -33,6 +34,7 @@ def test_cli(
     first = subprocess.check_output(cmd)
     assert first == subprocess.check_output(cmd)
     result = json.loads(first)
+    assert result["changes"]["transitions"]["combined"] == {"FN_to_TP": 1}
     assert len(result["sha256"]) == 4
     assert [
         row["window_seconds"]
@@ -262,3 +264,53 @@ def test_selection(
     sample(tmp_path)
     with pytest.raises(ValueError):
         load_runs(tmp_path, manifest(tmp_path, *names))
+
+
+def test_changes(
+    tmp_path
+):
+    """
+    Track gained detections and new benign alerts despite reordered rows.
+
+    Args:
+        tmp_path (Path): Temporary directory supplied by pytest.
+
+    Returns:
+        None: Assertions check exact transitions and reject changed membership.
+    """
+    sample(tmp_path, "one", end=11)
+    sample(tmp_path, "two", end=11, scenario="benign_burst")
+    sample(tmp_path, "three", end=10, missing=True)
+    runs = load_runs(tmp_path, manifest(tmp_path, "one", "two", "three"))
+    short = score_window(runs, 10)
+    long = score_window(runs, 20)
+    long["episodes"].reverse()
+    result = window_changes(short, long)
+    assert result["transitions"] == {
+        "access_only": {"FN_to_TP": 1, "TN_to_FP": 1, "TP_to_TP": 1},
+        "combined": {"FN_to_TP": 1, "TN_to_TN": 1, "TP_to_TP": 1},
+    }
+    long["episodes"][0]["key"] = ["other", "e"]
+    with pytest.raises(ValueError, match="Eligible episodes differ"):
+        window_changes(short, long)
+
+
+def test_duplicate_keys(
+    tmp_path
+):
+    """
+    Reject duplicates even when the supplied eligible total appears correct.
+
+    Args:
+        tmp_path (Path): Temporary directory supplied by pytest.
+
+    Returns:
+        None: The comparison must reject repeated episode keys.
+    """
+    sample(tmp_path)
+    runs = load_runs(tmp_path, manifest(tmp_path, "one"))
+    short = score_window(runs, 10)
+    long = score_window(runs, 20)
+    long["episodes"].append(long["episodes"][0])
+    with pytest.raises(ValueError, match="Duplicate"):
+        window_changes(short, long)
