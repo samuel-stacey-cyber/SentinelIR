@@ -1,8 +1,9 @@
 import argparse
 import json
+from datetime import timedelta
 from pathlib import Path
 
-from app.detection.http_replay import replay
+from app.detection.http_replay import WINDOW, replay
 
 
 def main() -> None:
@@ -21,6 +22,13 @@ def main() -> None:
         action="store_true",
         help="Include the counted decision for each candidate.",
     )
+    parser.add_argument(
+        "--window-seconds",
+        type=int,
+        default=int(WINDOW.total_seconds()),
+        help="Inclusive replay windows in "
+        "whole seconds (default: %(default)s).",
+    )
     args = parser.parse_args()
 
     try:
@@ -28,8 +36,11 @@ def main() -> None:
             args.access,
             args.auth,
             include_decisions=args.decisions,
+            window=timedelta(
+                seconds=args.window_seconds
+            ),
         )
-    except (OSError, ValueError) as error:
+    except (OSError, ValueError, OverflowError) as error:
         parser.exit(1, f"Replay failed: {error}\n")
     print(json.dumps(result, indent=2))
 

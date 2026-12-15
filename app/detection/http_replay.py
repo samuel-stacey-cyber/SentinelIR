@@ -75,7 +75,8 @@ def replay(
         access_path: Path,
         auth_path: Path | None = None,
         *,
-        include_decisions: bool = False
+        include_decisions: bool = False,
+        window: timedelta = WINDOW
 ) -> dict:
     """
     Find bounded repeated login submissions and enrich them with auth evidence.
@@ -85,10 +86,15 @@ def replay(
         auth_path (Path | None): Additional authentication stream for
             combined replay. Defaults to None.
         include_decisions (bool): Add a counted decision per finding.
+        window (timedelta): Inclusive duration shared by both modes.
 
     Returns:
         dict: Replay mode, matching counts and evidence-supported findings.
     """
+    if window <= timedelta(0):
+        raise ValueError(
+            "Window must be positive"
+        )
     outcomes = defaultdict(list)
 
     if auth_path is not None:
@@ -169,7 +175,7 @@ def replay(
         for start in range(len(requests) - THRESHOLD + 1):
             end = start + THRESHOLD - 1
 
-            if requests[end][0] - requests[start][0] > WINDOW:
+            if requests[end][0] - requests[start][0] > window:
                 continue
 
             ids = [
@@ -224,7 +230,16 @@ def replay(
                         if evidence is not None
                     }
 
-                    if len(rejected_accounts) == THRESHOLD:
+                    if (
+                        len(rejected_accounts) == THRESHOLD
+                        and all(isinstance(
+                            name, str
+                        )
+                            and name.strip()
+                            and name != "unknown_account"
+                            for name in rejected_accounts
+                        )
+                    ):
                         finding[
                             "multi_account_rejections_confirmed"
                         ] = True
@@ -236,7 +251,7 @@ def replay(
                         rejected_account = next(iter(rejected_accounts))
 
                         for later_time, later_request_id in requests[end + 1:]:
-                            if later_time - requests[start][0] > WINDOW:
+                            if later_time - requests[start][0] > window:
                                 break
 
                             later_evidence = confirmed.get((
