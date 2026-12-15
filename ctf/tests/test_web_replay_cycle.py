@@ -734,3 +734,53 @@ def test_shared_kiosk(
         result = match_episodes(report, [label])
         key = (label["run_id"], label["episode_id"])
         assert result["episodes"][key] == ("FP" if count else "TN")
+
+
+@pytest.mark.parametrize("scenario,expected_fp", [
+    ("benign_burst", 0),
+    ("forgotten_credential", 1),
+    ("shared_kiosk", 0),
+])
+def test_benign_rehearsal(
+    scenario,
+    expected_fp,
+    server_url,
+    tmp_path
+):
+    """
+    Rehearse one isolated benign capture through the public command.
+
+    Args:
+        scenario (str): Development control to capture.
+        expected_fp (int): Expected combined false alerts.
+        server_url (str): Local Flask origin supplied by the test fixture.
+        tmp_path (Path): Isolated directory shared with the test server.
+
+    Returns:
+        None: Assertions check source preservation, exclusions and false alerts.
+    """
+    root = tmp_path / "runs"
+    path = run_episode(scenario, "test-observer", root, server_url)
+    label, = rows(path)
+    assert label["scenario"] == scenario
+    assert label["verification_status"] == "verified"
+    names = [label["run_id"]]
+    selection = tmp_path / "selection.json"
+    spec = dict(partition="development", runs=names)
+    selection.write_text(json.dumps(spec), encoding="utf-8")
+    saved = {path: path.read_bytes() for path in root.rglob("*.jsonl")}
+    cmd = [sys.executable, "-m", "ctf.evaluation.rehearse", str(root), str(selection)]
+    first = subprocess.check_output(cmd)
+    assert first == subprocess.check_output(cmd)
+    assert saved == {path: path.read_bytes() for path in root.rglob("*.jsonl")}
+    report = json.loads(first)
+    assert len(report["sha256"]) == 4
+    assert [item["window_seconds"] for item in report["windows"]] == [10, 20]
+    for item in report["windows"]:
+        assert item["eligible"] == 1
+        assert item["excluded"] == []
+        assert item["pooled"]["access_only"]["FP"] == 1
+        assert item["pooled"]["combined"]["FP"] == expected_fp
+        assert item["pooled"]["combined"]["TN"] == 1 - expected_fp
+        assert item["pooled"]["combined"]["recall"] is None
+        assert item["scenarios"][scenario]["combined"]["FP"] == expected_fp

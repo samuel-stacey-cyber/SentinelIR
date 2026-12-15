@@ -76,7 +76,7 @@ def main() -> None:
     print(
         json.dumps(
             report,
-            sort_keys=TypeError,
+            sort_keys=True,
             indent=2,
             allow_nan=False,
         )

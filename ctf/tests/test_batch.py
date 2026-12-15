@@ -215,6 +215,35 @@ def test_membership(
         load_runs(tmp_path, selection)
 
 
+def test_episode_rows(
+    tmp_path
+):
+    """
+    Separate suppressed, fallback, absent and excluded cases.
+
+    Args:
+        tmp_path (Path): Temporary directory supplied by pytest.
+
+    Returns:
+        None: Assertions check each eligible outcome and evidence count.
+    """
+    sample(tmp_path, "one", end=10, scenario="benign_burst")
+    sample(tmp_path, "two", end=10, missing=True)
+    sample(tmp_path, "three", end=11)
+    sample(tmp_path, "four", end=10, scenario="below_threshold")
+    path = manifest(tmp_path, "one", "two", "three", "four")
+    runs = load_runs(tmp_path, path)
+    result = score_window(runs, 10)
+    rows = result["episodes"]
+    assert len(rows) == result["eligible"] == 3
+    assert [row["key"][0] for row in rows] == ["one", "two", "three"]
+    assert [row["combined"] for row in rows] == ["TN", "TP", "FN"]
+    assert [row["access_only"] for row in rows] == ["FP", "TP", "FN"]
+    assert [row["contradicted"] for row in rows] == [1, 0, 0]
+    assert [row["unavailable"] for row in rows] == [0, 1, 0]
+    assert score_window(runs, 20)["episodes"][2]["confirmed"] == 1
+
+
 @pytest.mark.parametrize("names", [(), ("one", "one"), ("../other",)])
 def test_selection(
     tmp_path,
