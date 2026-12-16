@@ -61,6 +61,53 @@ def evidence(
     )
 
 
+def sheet_pair(
+    report: dict
+) -> tuple[bytes, bytes]:
+    """
+    Render both conditions from a single validated evidence block.
+
+    Args:
+        report (dict): Saved replay report containing one counted decision.
+
+    Returns:
+        tuple[bytes, bytes]: Plain sheet and guided sheet in UTF-8.
+
+    Raises:
+        ValueError: The alert, decision types or display fields are invalid.
+        KeyError: A required replay field is missing.
+        TypeError: The report structure cannot be indexed as expected.
+    """
+    finding, = report["findings"]
+    decision = finding["decision"]
+    if type(decision["counted_alerts"]) is not int or type(decision["fallback"]) is not bool:
+        raise ValueError(
+            "Invalid decision types"
+        )
+    ids = finding["request_ids"]
+    if (
+        not isinstance(ids, list)
+        or any(
+            not isinstance(i, str)
+            or not i.strip() for i in ids
+        )
+    ):
+        raise ValueError(
+            "Expected a list of request identifiers"
+        )
+    alias = finding["source"]
+    if (
+        not isinstance(alias, str)
+        or not alias.strip()
+        or not alias.isprintable()
+    ):
+        raise ValueError(
+            "Expected a printable single-line alias"
+        )
+    block = evidence(report).encode("utf-8")
+    return block, block + PROMPTS.encode("utf-8")
+
+
 def main() -> None:
     """
     Write one practice sheet and its comparison digest.
@@ -75,14 +122,12 @@ def main() -> None:
     args = parser.parse_args()
     try:
         report = json.loads(args.report.read_text(encoding="utf-8"))
-        block = evidence(report).encode("utf-8")
+        plain, guided = sheet_pair(report)
         with args.sheet.open("xb") as output:
-            output.write(block)
-            if args.guided:
-                output.write(PROMPTS.encode("utf-8"))
+            output.write(guided if args.guided else plain)
     except (OSError, KeyError, ValueError, TypeError) as error:
         parser.error(str(error))
-    print(hashlib.sha256(block).hexdigest())
+    print(hashlib.sha256(plain).hexdigest())
 
 
 if __name__ == "__main__":
