@@ -1,11 +1,15 @@
 """Development checks for the operator's paired case materials."""
+import hashlib
 import json
+import subprocess
+import sys
 
 import pytest
 
 from app.cli.case import PROMPTS, sheet_pair
 from app.detection.http_replay import replay
 from ctf.dev_capture import capture
+from ctf.evaluation.materials import export_pair
 
 
 def example_report(
@@ -88,3 +92,43 @@ def test_exact_prompts(
     )
     assert guided == plain + PROMPTS.encode("utf-8")
     assert json.dumps(report, sort_keys=True) == before
+
+
+def test_export(
+    tmp_path
+):
+    """
+    Check all exported hashes and reject reuse of the output directory.
+
+    Args:
+        tmp_path (Path): Temporary directory supplied by pytest.
+
+    Returns:
+        None: Assertions check file contents, paired bytes and overwrite protection.
+    """
+    first = tmp_path / "first.json"
+    second = tmp_path / "second.json"
+    folder = tmp_path / "private"
+    report = example_report(tmp_path)
+    first.write_text(json.dumps(report))
+    second.write_bytes(first.read_bytes())
+    with pytest.raises(ValueError, match="Identical visible cases"):
+        export_pair(first, second, folder)
+    assert not folder.exists()
+    report["findings"][0]["source"] = "library"
+    second.write_text(json.dumps(report))
+    cmd = [sys.executable, "-m", "ctf.evaluation.materials", str(first), str(second), str(folder)]
+    subprocess.run(cmd, check=True)
+    records = json.loads((folder / "operator.json").read_text())
+    for case, source in (("A", first), ("B", second)):
+        plain = (folder / f"{case}-plain.txt").read_bytes()
+        guided = (folder / f"{case}-guided.txt").read_bytes()
+        assert guided == plain + PROMPTS.encode()
+        assert records[case] == {
+            "source_sha256": hashlib.sha256(source.read_bytes()).hexdigest(),
+            "evidence_sha256": hashlib.sha256(plain).hexdigest(),
+            "guided_sha256": hashlib.sha256(guided).hexdigest(),
+        }
+    before = {p.name: p.read_bytes() for p in folder.iterdir()}
+    assert subprocess.run(cmd, capture_output=True).returncode == 2
+    assert before == {p.name: p.read_bytes() for p in folder.iterdir()}
