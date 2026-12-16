@@ -1,11 +1,14 @@
 {% extends "base.html" %}
 
-{% block title %}Account - SentinelIR CTF{% endblock %}
+{% block title %}Your reservation · Marlowe Community Library{% endblock %}
 
 {% block content %}
     <h1>Your account</h1>
     <p id="signed-in-account" data-account="{{ username }}">Signed in as {{ username }}.</p>
-
+    <p>If this name does not match your task card, stop and tell the facilitator.</p>
+    <h2>Your reservation</h2>
+    <p id="reservation">The Moonstone — Ready for collection</p>
+    <p>When you finish, log out. Open Account again to check that Log in appears.</p>
     <form method="post" action="{{ url_for('auth.logout') }}">
         <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
         <button type="submit">Log out</button>

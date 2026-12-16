@@ -1,15 +1,20 @@
 {% extends "base.html" %}
 
-{% block title %}Log in - SentinelIR CTF{% endblock %}
+{% block title %}Log in · Marlowe Community Library{% endblock %}
 
 {% block content %}
     <h1>Log in</h1>
-
+    <p
+        id="login-help">Use the fictional library account on your task card.
+        Never enter a personal password. Ask the facilitator if you need help.
+    </p>
     {% if error %}
-        <p role="alert">{{ error }}</p>
+        <p role="alert" id="login-error">{{ error }}</p>
     {% endif %}
-
-    <form method="post" action="{{ url_for('auth.login') }}">
+    <form
+        method="post" action="{{ url_for('auth.login') }}"
+        aria-describedby="login-help{% if error %} login-error{% endif %}"
+    >
         <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
         <p>
             <label for="username">Username</label>
@@ -17,8 +22,10 @@
         </p>
         <p>
             <label for="password">Password</label>
-            <input id="password" name="password" type="password"
-                autocomplete="current-password" required>
+            <input
+                id="password" name="password" type="password"
+                autocomplete="current-password" required
+            >
         </p>
         <button type="submit">Log in</button>
     </form>
