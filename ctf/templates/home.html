@@ -1,6 +1,14 @@
 {% extends "base.html" %}
 
+{% block title %}Reservations · Marlowe Community Library{% endblock %}
+
 {% block content %}
-    <h1>SentinelIR CTF</h1>
-    <p>This local exercise uses fictional accounts to explore login activity.</p>
+    <h1>Library reservations</h1>
+    <p>Open your account to check whether your book is ready for collection.</p>
+    <p><a class="action" href="{{ url_for('auth.account') }}">Check my reservation</a></p>
+    <h2>Need help?</h2>
+    <p>
+        If another account appears, stop and tell the facilitator.
+        You can pause or stop at any time.
+    </p>
 {% endblock %}

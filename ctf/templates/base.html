@@ -3,16 +3,61 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>{% block title %}SentinelIR CTF{% endblock %}</title>
+    <title>{% block title %}Marlowe Community Library{% endblock %}</title>
+    <style>
+        * { box-sizing: border-box; }
+        body {
+            margin: 0;
+            color: #183434;
+            background: #f7f5ee;
+            font: 1.1rem/1.6 system-ui, sans-serif;
+        }
+        .wrap { width: min(46rem, 92%); margin: auto; }
+        header { padding: 1rem 0; border-bottom: 2px solid #38675d; }
+        .brand, h1, h2 { font-family: Georgia, serif; line-height: 1.2; }
+        .brand { font-size: 1.55rem; font-weight: bold; }
+        nav { display: flex; gap: 1rem; flex-wrap: wrap; }
+        a { color: #005657; text-underline-offset: .2em; }
+        a[aria-current] { font-weight: bold; text-decoration-thickness: .2em; }
+        .notice { background: #f6e6b7; padding: .6rem 1rem; }
+        main { padding: 1rem 0 3rem; overflow-wrap: anywhere; }
+        input, button, .action {
+            font: inherit;
+            padding: .5rem .8rem;
+            border: 2px solid #174f45;
+            border-radius: .3rem;
+        }
+        input { display: block; width: min(100%, 26rem); }
+        button, .action {
+            display: inline-block;
+            color: white;
+            background: #174f45;
+            cursor: pointer;
+        }
+        :focus-visible { outline: 3px solid #942f08; outline-offset: 4px; }
+        [role="alert"] { color: #8b211a; font-weight: bold; }
+    </style>
 </head>
 <body>
-    <nav>
-        <a href="{{ url_for('home') }}">Home</a>
-        <a href="{{ url_for('auth.login') }}">Log in</a>
-        <a href="{{ url_for('auth.account') }}">Account</a>
-    </nav>
-    <main>
-        {% block content %}{% endblock %}
-    </main>
+    <div class="wrap">
+        <a href="#main">Skip to main content</a>
+        <header>
+            <p class="brand">Marlowe Community Library</p>
+            <p class="notice">Fictional exercise. Use only the details supplied for this task.</p>
+            <nav aria-label="Library">
+                {% for endpoint, label in [
+                    ('home', 'Home'), ('auth.login', 'Log in'), ('auth.account', 'Account')
+                ] %}
+                    <a href="{{ url_for(endpoint) }}"
+                        {% if request.endpoint == endpoint %}aria-current="page"{% endif %}>
+                        {{ label }}
+                    </a>
+                {% endfor %}
+            </nav>
+        </header>
+        <main id="main" tabindex="-1">
+            {% block content %}{% endblock %}
+        </main>
+    </div>
 </body>
 </html>
