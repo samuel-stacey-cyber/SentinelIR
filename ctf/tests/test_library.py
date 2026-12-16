@@ -1,6 +1,9 @@
 """Development checks for the fictional library journey."""
+from urllib.request import HTTPCookieProcessor, build_opener
+
 import pytest
 
+from ctf.development.http_client import NoRedirect, send
 from ctf.development.validation import page_field
 
 
@@ -127,3 +130,77 @@ def test_reservation(
     assert html.count("The Moonstone — Ready for collection") == 1
     assert 'method="post" action="/logout"' in html
     assert page_field(html, "tokens")
+
+
+def test_verified_sign_out(
+    server_url
+):
+    """
+    Verify sign-out through fresh requests to the local development server.
+
+    Args:
+        server_url (str): Loopback origin supplied by the Flask server fixture.
+
+    Returns:
+        None: Assertions check the identity, sign-out and final login page.
+
+    Raises:
+        CaptureError: The server is unreachable or required HTML fields are missing.
+    """
+    browser = build_opener(HTTPCookieProcessor(), NoRedirect())
+    status, headers, _ = send(browser, server_url + "/account")
+    assert status == 302
+    assert headers["Location"] == "/login"
+    status, _, page = send(browser, server_url + "/login")
+    assert status == 200
+    status, headers, _ = send(browser, server_url + "/login", {
+        "username": "test_account",
+        "password": "fixture_password",
+        "csrf_token": page_field(page, "tokens"),
+    })
+    assert status == 302
+    assert headers["Location"] == "/account"
+    status, _, account = send(browser, server_url + "/account")
+    assert status == 200
+    assert page_field(account, "accounts") == "test_account"
+    assert "The Moonstone — Ready for collection" in account
+    status, headers, _ = send(browser, server_url + "/logout", {
+        "csrf_token": page_field(account, "tokens"),
+    })
+    assert status == 302
+    assert headers["Location"] == "/"
+    status, headers, _ = send(browser, server_url + "/account")
+    assert status == 302
+    assert headers["Location"] == "/login"
+    status, _, page = send(browser, server_url + "/login")
+    assert status == 200
+    assert page_field(page, "tokens")
+    assert "The Moonstone" not in page
+    assert 'id="signed-in-account"' not in page
+
+
+def test_independent_sign_out(
+    app
+):
+    """
+    Confirm that ending one test session leaves a second session intact.
+
+    Args:
+        app (Flask): Isolated application with seeded fictional accounts.
+
+    Returns:
+        None: Assertions check the two sessions independently after sign-out.
+
+    Raises:
+        CaptureError: A required token or account marker cannot be read.
+    """
+    first = app.test_client()
+    second = app.test_client()
+    for client in (first, second):
+        assert submit_card(client, "fixture_password").status_code == 302
+    page = first.get("/account").get_data(as_text=True)
+    response = first.post("/logout", data={"csrf_token": page_field(page, "tokens")})
+    assert response.status_code == 302
+    assert first.get("/account").status_code == 302
+    other = second.get("/account").get_data(as_text=True)
+    assert page_field(other, "accounts") == "test_account"
