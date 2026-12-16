@@ -10,6 +10,7 @@ from app.cli.case import PROMPTS, sheet_pair
 from app.detection.http_replay import replay
 from ctf.dev_capture import capture
 from ctf.evaluation.materials import export_pair
+from ctf.evaluation.orders import schedule
 
 
 def example_report(
@@ -132,3 +133,61 @@ def test_export(
     before = {p.name: p.read_bytes() for p in folder.iterdir()}
     assert subprocess.run(cmd, capture_output=True).returncode == 2
     assert before == {p.name: p.read_bytes() for p in folder.iterdir()}
+
+
+def test_balance():
+    """
+    Reconcile every four-slot block independently.
+
+    Returns:
+        None: Assertions check repetition, position, condition and invalid sizes.
+    """
+    slots = schedule(3, 17)
+    assert slots == schedule(3, 17)
+    assert [row["slot"] for row in slots] == list(range(1, 13))
+    for number in (1, 2, 3):
+        block = [row for row in slots if row["block"] == number]
+        assert len(block) == 4
+        assert {(row["first"], row["second"]) for row in block} == {
+            ("A-plain.txt", "B-guided.txt"),
+            ("A-guided.txt", "B-plain.txt"),
+            ("B-plain.txt", "A-guided.txt"),
+            ("B-guided.txt", "A-plain.txt"),
+        }
+    with pytest.raises(ValueError):
+        schedule(0, 17)
+
+
+def test_order_cli(
+    tmp_path
+):
+    """
+    Reject a changed sheet before publishing any rehearsal order.
+
+    Args:
+        tmp_path (Path): Temporary directory supplied by pytest.
+
+    Returns:
+        None: Checks validation, successful export and exclusive creation.
+    """
+    report = example_report(tmp_path)
+    first = tmp_path / "first.json"
+    second = tmp_path / "second.json"
+    first.write_text(json.dumps(report))
+    report["findings"][0]["source"] = "library"
+    second.write_text(json.dumps(report))
+    folder = tmp_path / "private"
+    export_pair(first, second, folder)
+    sheet = folder / "B-guided.txt"
+    saved = sheet.read_bytes()
+    sheet.write_bytes(saved + b"extra")
+    cmd = [sys.executable, "-m", "ctf.evaluation.orders", str(folder), "--seed", "17"]
+    path = folder / "orders.json"
+    assert subprocess.run(cmd, capture_output=True).returncode == 2
+    assert not path.exists()
+    sheet.write_bytes(saved)
+    subprocess.run(cmd, check=True)
+    before = path.read_bytes()
+    assert json.loads(before)["slots"] == schedule(1, 17)
+    assert subprocess.run(cmd, capture_output=True).returncode == 2
+    assert path.read_bytes() == before
