@@ -1,8 +1,16 @@
 """HTTP transport used by the local development runner."""
 from collections.abc import Mapping
+from http.cookiejar import CookieJar
 from urllib.error import HTTPError, URLError
 from urllib.parse import urlencode
-from urllib.request import HTTPRedirectHandler, OpenerDirector, Request
+from urllib.request import (
+    HTTPRedirectHandler,
+    HTTPCookieProcessor,
+    OpenerDirector,
+    ProxyHandler,
+    Request,
+    build_opener,
+)
 
 from ctf.development.validation import CaptureError
 
@@ -24,6 +32,20 @@ class NoRedirect(HTTPRedirectHandler):
             None: Leaves the redirect response available to the caller.
         """
         return None
+
+
+def fresh_client() -> OpenerDirector:
+    """
+    Creates a local client with independent session cookies.
+
+    Returns:
+        OpenerDirector: Client with a new cookie jar.
+    """
+    return build_opener(
+        ProxyHandler({}),
+        HTTPCookieProcessor(CookieJar()),
+        NoRedirect()
+    )
 
 
 def send(
@@ -60,11 +82,13 @@ def send(
         response = error
 
     except (URLError, TimeoutError, OSError) as error:
-        raise CaptureError("Cannot reach the local CTF server") from error
+        raise CaptureError(
+            "Cannot reach the local CTF server"
+        ) from error
 
     with response:
         return (
             response.status,
             response.headers,
-            response.read().decode()
+            response.read().decode(),
         )
