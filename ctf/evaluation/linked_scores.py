@@ -1,4 +1,5 @@
 """Bind fictional rating returns to the exact assessor batch."""
+import argparse
 import json
 from pathlib import Path
 
