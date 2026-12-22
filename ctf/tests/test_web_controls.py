@@ -46,9 +46,9 @@ def test_benign_controls(
     assert label["verification_status"] == "verified"
     assert label["initial_signed_in_account"] is None
     observations = label["observations"]
-    assert [o["signed_in_account"] for o in observations] == [
+    assert [o["signed_in_account"] for o in observations] == (
         [None] * 4 + [last_account]
-    ]
+    )
     ids = [o["request_id"] for o in observations]
     assert len(set(ids)) == 5
     for report in (baseline, combined):
@@ -99,7 +99,9 @@ def test_shared_kiosk(
     observations = label["observations"]
     assert label["actor"] == "legitimate_user"
     assert label["verification_status"] == "verified"
-    assert [o["session_index"] for o in observations] == [
+    assert [o["session_index"] for o in observations] == list(range(5))
+    assert all(o["initial_signed_in_account"] is None for o in observations)
+    assert [o["signed_in_account"] for o in observations] == [
         "test_account", "alex_demo", "sam_demo", "casey_demo", "jordan_demo"
     ]
     submissions = [
@@ -166,7 +168,7 @@ def test_benign_rehearsal(
     cmd = [
         sys.executable,
         "-m",
-        "ctf.evaluation.rehearsal",
+        "ctf.evaluation.rehearse",
         str(root),
         str(selection)
     ]
