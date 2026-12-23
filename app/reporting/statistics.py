@@ -6,6 +6,7 @@ from app.utils.formatting import (
     print_table_header,
     format_column,
     format_service_column,
+    format_severity_column,
     format_status_code_column,
     format_user_column
 )
@@ -239,10 +240,6 @@ class Statistics:
 
         for entry in results:
 
-            severity_colour = get_severity_colour(
-                entry.severity
-            )
-
             display_method = entry.method or "-"
 
             display_path = entry.path or "-"
@@ -251,10 +248,6 @@ class Statistics:
                 entry.status_code
                 if entry.status_code is not None
                 else "-"
-            )
-
-            severity_colour = get_severity_colour(
-                entry.severity
             )
 
             print(
@@ -266,9 +259,7 @@ class Statistics:
                 + format_column(display_method, 8, "^")
                 + format_column(display_path, 24, "^")
                 + format_column(display_status_code, 8, "^")
-                + severity_colour
-                + format_status_code_column(entry.severity, 12, "^")
-                + Fore.RESET
+                + format_severity_column(entry.severity, 12, "^")
             )
 
     def print_failed_logins_summary(
