@@ -16,6 +16,7 @@ from app.utils.display import (
     print_generated_timestamp
 )
 from app.utils.formatting import (
+    http_display_values,
     format_column,
     format_service_column,
     format_user_column,
@@ -181,14 +182,8 @@ class Investigation:
                 entry.status
             )
 
-            display_method = entry.method or "-"
-
-            display_path = entry.path or "-"
-
-            display_status_code = (
-                entry.status_code
-                if entry.status_code is not None
-                else "-"
+            display_method, display_path, display_status_code = http_display_values(
+                entry.method, entry.path, entry.status_code
             )
 
             severity_colour = get_severity_colour(
@@ -370,14 +365,8 @@ class Investigation:
                 entry.status
             )
 
-            display_method = entry.method or "-"
-
-            display_path = entry.path or "-"
-
-            display_status_code = (
-                entry.status_code
-                if entry.status_code is not None
-                else "-"
+            display_method, display_path, display_status_code = http_display_values(
+                entry.method, entry.path, entry.status_code
             )
 
             severity_colour = get_severity_colour(

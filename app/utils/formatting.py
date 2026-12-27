@@ -11,6 +11,26 @@ from app.utils.colours import (
 TABLE_INDENT = "    "
 
 
+def http_display_values(
+        method: str | None,
+        path: str | None,
+        status_code: int | str | None
+) -> tuple[str, str, int | str]:
+    """
+    Supply printable defaults for optional HTTP fields.
+
+    Args:
+        method (str | None): Recorded request method.
+        path (str | None): Recorded request path.
+        status_code (int | str | None): Status as supplied by the entry.
+
+    Returns:
+        tuple[str, str, int | str]: Method, path and code before colour formatting.
+    """
+    code = "-" if status_code is None else status_code
+    return method or "-", path or "-", code
+
+
 def format_service_column(
         service: str | None,
         width: int | str,

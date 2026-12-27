@@ -5,7 +5,7 @@ import pytest
 
 from ctf.evaluation.batch import load_runs
 from ctf.evaluation.paired import score_window
-from ctf.evaluation.rehearse import window_changes
+from ctf.evaluation.window_changes import window_changes
 from ctf.tests.batch_samples import manifest, sample
 
 
