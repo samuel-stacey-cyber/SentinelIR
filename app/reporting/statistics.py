@@ -5,6 +5,7 @@ from app.log_analyser.filtering import LogFilter
 from app.utils.formatting import (
     print_table_header,
     format_column,
+    http_display_values,
     format_service_column,
     format_severity_column,
     format_status_code_column,
@@ -240,14 +241,10 @@ class Statistics:
 
         for entry in results:
 
-            display_method = entry.method or "-"
-
-            display_path = entry.path or "-"
-
-            display_status_code = (
+            display_method, display_path, display_status_code = http_display_values(
+                entry.method,
+                entry.path,
                 entry.status_code
-                if entry.status_code is not None
-                else "-"
             )
 
             print(
@@ -475,14 +472,10 @@ class Statistics:
                 else "Unknown"
             )
 
-            display_method = entry.method or "-"
-
-            display_path = entry.path or "-"
-
-            display_status_code = (
+            display_method, display_path, display_status_code = http_display_values(
+                entry.method,
+                entry.path,
                 entry.status_code
-                if entry.status_code is not None
-                else "-"
             )
 
             print(
