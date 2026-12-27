@@ -5,7 +5,7 @@ from collections import Counter
 from pathlib import Path
 
 from ctf.evaluation.metrics import scores
-from ctf.evaluation.rehearse import window_changes
+from ctf.evaluation.window_changes import window_changes
 
 
 def audit(
